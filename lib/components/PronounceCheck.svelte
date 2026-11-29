@@ -16,7 +16,7 @@
   import { t } from "@/lib/i18n";
   import { send } from "@/lib/messages";
   import { FIX_LABEL, fixUrl } from "@/lib/google-check";
-  import { googleApis, googleCheck } from "@/lib/stores";
+  import { googleApis, googleCheck, settings } from "@/lib/stores";
   import { guidePath } from "@/lib/translate-providers";
   import { cn } from "@/lib/utils";
 
@@ -25,6 +25,8 @@
   const MAX_MS = 3500; // tự dừng sau 3,5 giây (đủ cho một từ / cụm từ ngắn)
   // Cần key VÀ đã bật Speech-to-Text API (theo lần kiểm tra key gần nhất; chưa kiểm tra thì cho thử).
   const hasKey = $derived($googleApis.stt !== "nokey");
+  // Tắt ở Cài đặt → Ghi âm & nhận diện giọng nói → "Luyện phát âm".
+  const enabled = $derived($settings.pronounceOn !== false);
   const sttOff = $derived($googleApis.stt === "fail");
   const sttFix = $derived(sttOff && $googleCheck ? { url: fixUrl("stt", $googleCheck.results.stt), label: FIX_LABEL[$googleCheck.results.stt.code] } : null);
 
@@ -194,7 +196,9 @@
   {/if}
 {/snippet}
 
-{#if variant === "full"}
+{#if !enabled}
+  <!-- Đã tắt luyện phát âm -->
+{:else if variant === "full"}
   {#if sttOff}
     <p class="text-center text-xs text-muted-foreground">
       {$t("pron.sttOff")}

@@ -4,6 +4,7 @@
   // bảng nổi trên trang đều tự cập nhật.
   import Database from "@lucide/svelte/icons/database";
   import KeyRound from "@lucide/svelte/icons/key-round";
+  import Mic from "@lucide/svelte/icons/mic";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import ImageIcon from "@lucide/svelte/icons/image";
   import Keyboard from "@lucide/svelte/icons/keyboard";
@@ -75,6 +76,37 @@
       field.focus({ preventScroll: true });
     } else chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") });
   }
+  // ---------- Ghi âm & nhận diện giọng nói ----------
+  const sttEngine = $derived(s.sttEngine === "google" || s.sttEngine === "chrome" ? s.sttEngine : "auto");
+  const sttLocked = $derived($googleApis.stt === "nokey" || $googleApis.stt === "fail");
+  // Đang dùng cái nào thật sự (để hiện chú thích đúng).
+  const sttActive = $derived(sttEngine === "chrome" || sttLocked ? "chrome" : "google");
+  let micState = $state<"granted" | "denied" | "prompt">("prompt");
+  $effect(() => {
+    let status: PermissionStatus | null = null;
+    navigator.permissions
+      ?.query({ name: "microphone" as PermissionName })
+      .then((p) => {
+        status = p;
+        micState = p.state as typeof micState;
+        p.onchange = () => (micState = p.state as typeof micState);
+      })
+      .catch(() => {});
+    return () => status && (status.onchange = null);
+  });
+  async function askMic() {
+    // Popup không hiện được hộp hỏi quyền: mở trang sổ để cho phép.
+    if (variant === "popup" || location.pathname.endsWith("/popup.html")) return chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#mic") });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((tr) => tr.stop());
+      micState = "granted";
+    } catch {
+      micState = "denied";
+      onstatus?.($t("pron.micDenied"), true);
+    }
+  }
+
   const openGuide = () => chrome.tabs.create({ url: chrome.runtime.getURL(guidePath("google")) });
 
   // Thanh trượt: cập nhật số ngay khi kéo, thả tay mới lưu.
@@ -291,7 +323,7 @@
     </section>
   {/if}
 
-  <!-- Phát âm -->
+  <!-- Giọng đọc (đọc từ: ghi âm từ điển / Google / giọng máy) -->
   <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
     {@render section($t("settings.sectionSpeech"))}
     <div class={cn(rowClass, variant === "page" && "mb-3")}>
@@ -339,6 +371,60 @@
     {#if variant === "page"}
       <p class="mt-2 text-xs text-muted-foreground">{engine === "default" ? $t("settings.speechHint") : $t("settings.speechHintGoogle")}</p>
     {/if}
+  </section>
+
+  <!-- Ghi âm & nhận diện giọng nói (nhập từ bằng giọng nói, luyện phát âm) -->
+  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
+    {@render section($t("settings.sectionRecording"))}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-stt-{variant}">{$t("settings.sttEngine")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-stt-{variant}"
+        full
+        value={sttEngine}
+        options={[
+          { value: "auto", label: $t("settings.sttAuto") },
+          { value: "google", label: $t("settings.sttGoogle"), disabled: sttLocked, hint: sttLocked ? (hasKey ? $t("settings.needsApi") : $t("settings.needsKey")) : undefined },
+          { value: "chrome", label: $t("settings.sttChrome") },
+        ]}
+        onchange={(v) => updateSettings({ sttEngine: v as Settings["sttEngine"] })}
+      /></div>
+    </div>
+    {#if variant === "page"}
+      <p class="-mt-1 mb-3 ml-27 text-xs text-muted-foreground">
+        {sttEngine === "chrome" ? $t("settings.sttChromeHint") : sttActive === "google" ? $t("settings.sttGoogleHint") : $t("settings.sttAutoChromeHint")}
+      </p>
+      <div class={cn(rowClass, "mb-3")}>
+        <Label class={labelClass} for="set-silence-{variant}">{$t("settings.sttSilence")}</Label>
+        <div class="min-w-0 flex-1"><ChoiceSelect
+          id="set-silence-{variant}"
+          full
+          value={String(s.sttSilence ?? 1300)}
+          options={[
+            { value: "800", label: $t("settings.sttSilenceFast") },
+            { value: "1300", label: $t("settings.sttSilenceNormal") },
+            { value: "2200", label: $t("settings.sttSilenceSlow") },
+          ]}
+          onchange={(v) => updateSettings({ sttSilence: Number(v) })}
+        /></div>
+      </div>
+      <!-- Quyền dùng micro của extension -->
+      <div class={cn(rowClass, "mb-3")}>
+        <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.mic")}</span>
+        <span class={cn("flex-1 text-sm", micState === "granted" ? "text-success" : micState === "denied" ? "text-destructive" : "text-muted-foreground")}>
+          {micState === "granted" ? $t("settings.micGranted") : micState === "denied" ? $t("settings.micDenied") : $t("settings.micAsk")}
+        </span>
+        {#if micState !== "granted"}
+          <Button variant="outline" size="sm" onclick={askMic}><Mic /> {$t("settings.micAllow")}</Button>
+        {/if}
+      </div>
+    {/if}
+    {@render toggleRow("dictateOn", $t("settings.dictateOn"), variant === "page" ? $t("settings.dictateOnHint") : "")}
+    {@render toggleRow(
+      "pronounceOn",
+      $t("settings.pronounceOn"),
+      variant === "page" ? ($googleApis.stt === "ok" ? $t("settings.pronounceOnHint") : $t("settings.pronounceNeedsGoogle")) : ""
+    )}
   </section>
 
   <!-- Dịch nghĩa + trên trang web -->

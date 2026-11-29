@@ -12,7 +12,7 @@
   import { t } from "@/lib/i18n";
   import { send } from "@/lib/messages";
   import { MicError, openMic, recordClip } from "@/lib/mic";
-  import { googleApis } from "@/lib/stores";
+  import { googleApis, settings } from "@/lib/stores";
   import { cn } from "@/lib/utils";
 
   let {
@@ -49,8 +49,10 @@
 
   const inExtension = location.protocol === "chrome-extension:";
   const isPopup = inExtension && location.pathname.endsWith("/popup.html");
-  const useGoogle = $derived($googleApis.stt === "ok" || $googleApis.stt === "unknown");
-  const available = $derived(inExtension && (useGoogle || !!SpeechRec));
+  // Cài đặt → Ghi âm & nhận diện giọng nói: auto (Google nếu dùng được, không thì Chrome) · google · chrome.
+  const googleOk = $derived($googleApis.stt === "ok" || $googleApis.stt === "unknown");
+  const useGoogle = $derived($settings.sttEngine === "chrome" ? false : googleOk || !SpeechRec);
+  const available = $derived(inExtension && $settings.dictateOn !== false && (useGoogle ? googleOk : !!SpeechRec));
 
   let phase = $state<"idle" | "listening" | "working">("idle");
   let level = $state(0);
@@ -77,7 +79,7 @@
   async function startGoogle() {
     const stream = await openMic();
     phase = "listening";
-    const { stop, done } = recordClip(stream, { onLevel: (l) => (level = l) });
+    const { stop, done } = recordClip(stream, { silenceMs: $settings.sttSilence ?? 1300, onLevel: (l) => (level = l) });
     stopFn = stop;
     const clip = await done;
     stopFn = null;

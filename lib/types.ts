@@ -106,6 +106,14 @@ export interface Settings {
    *  - "google": luôn dùng giọng Google
    */
   speechEngine?: "default" | "dictionary-google" | "google";
+  /** Nhận diện giọng nói (nhập bằng giọng nói): auto = Google nếu có key + Speech-to-Text API, không thì Chrome. */
+  sttEngine?: "auto" | "google" | "chrome";
+  /** Ngừng nói bao lâu (ms) thì tự dừng ghi âm. Mặc định 1300. */
+  sttSilence?: number;
+  /** Nút micro trong form thêm từ (mặc định bật). */
+  dictateOn?: boolean;
+  /** Nút luyện phát âm ở thẻ ôn tập và bảng sổ (mặc định bật). */
+  pronounceOn?: boolean;
   /** Bôi đen một từ / cụm ngắn thì mở luôn thẻ tra từ (thay vì hiện nút "Tra | Lưu"). Mặc định tắt. */
   lookupAuto?: boolean;
   /** Thẻ tra từ hiện định nghĩa tiếng Anh ("en") hay bản dịch sang ngôn ngữ đích ("target"). */

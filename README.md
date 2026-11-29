@@ -1,91 +1,109 @@
-# Sổ từ vựng — Chrome extension (Svelte 5 + WXT + Tailwind + shadcn-svelte)
+# Sổ từ vựng — Vocab Notebook
 
-Lưu từ vựng bằng cách bôi đen trên trang web hoặc nhập tay; tra phiên âm, tự dịch nghĩa,
-gắn tag, lọc, ôn tập flashcard với lịch ôn ngắt quãng.
+Chrome extension giúp bạn **học từ vựng ngay trong lúc đọc web**: bôi đen một từ để tra nghĩa và lưu vào sổ,
+kèm câu ngữ cảnh, phiên âm, giọng đọc, ảnh minh hoạ, rồi ôn lại bằng flashcard theo lịch lặp lại ngắt quãng.
 
-## Lệnh
+*A Chrome extension for learning vocabulary while you read: highlight a word to look it up and save it with
+its context sentence, pronunciation, audio and a picture, then review with spaced-repetition flashcards.
+The interface is available in Vietnamese and English.*
+
+![Sổ từ vựng](docs/screenshots/vocab.png)
+
+## Tính năng
+
+**Lưu và tra từ khi đọc web**
+- Bôi đen chữ trên bất kỳ trang nào → nút **Tra | Lưu từ**. Cũng lưu được bằng menu chuột phải hoặc phím tắt `Alt+Shift+S`.
+- **Thẻ tra từ**: phiên âm, nghe phát âm, từ loại, định nghĩa tiếng Anh, câu bạn đang đọc, ví dụ, từ đồng nghĩa,
+  bản dịch sang tiếng Việt (hoặc ngôn ngữ khác) chỉ với một nút.
+- Mỗi từ lưu kèm **câu ngữ cảnh** và **trang nguồn**.
+- Nút nổi ở góc màn hình (kéo thả được) mở bảng mini để thêm và tìm từ nhanh.
+
+**Sổ từ vựng**
+- Tự dịch nghĩa khi lưu, tự thêm **phiên âm**, **ảnh minh hoạ** (Wikipedia, Openverse) — ảnh sai thì đổi, tải lên hoặc dán link.
+- Gắn **tag**, tìm kiếm, lọc theo nghĩa / ngày lưu, thao tác hàng loạt.
+- Xuất CSV, sao lưu và nhập lại bằng JSON.
+- Dịch từ **nhiều thứ tiếng**: tự nhận diện ngôn ngữ gốc (Nhật, Trung, Hàn, Pháp, Đức…), gắn nhãn "JA", "FR"… và đọc đúng giọng.
+
+**Ôn tập**
+- **Flashcard** có ảnh, lặp lại ngắt quãng: từ nhớ tốt thì lâu mới hỏi lại, từ hay quên thì hỏi lại sớm.
+- Hỏi theo chiều Từ → Nghĩa, Nghĩa → Từ hoặc trộn lẫn, ôn theo tag, phím tắt 1–4.
+- **Luyện phát âm**: đọc to, Google nghe và chấm Chuẩn / Gần đúng / Chưa đúng.
+
+**Giọng nói**
+- Phát âm bằng **giọng người thật** (Wiktionary), giọng máy, hoặc **giọng Google** tự nhiên; giọng Mỹ hay Anh; đọc được cả nghĩa tiếng Việt.
+- **Nhập bằng giọng nói**: nói để nhập từ và nghĩa.
+
+**Giao diện**
+- Tiếng Việt / English, 6 chế độ màu (Sáng, Giấy, Bạc hà, Tối, Xanh đêm, Cà phê) hoặc theo hệ thống và màu nhấn tuỳ chọn.
+- Nhẹ trên mọi trang: mỗi trang chỉ nạp khoảng 20 KB; bảng nổi đầy đủ chỉ tải khi bạn bấm.
+
+| Thẻ tra từ khi bôi đen | Bảng nổi trên trang web |
+|---|---|
+| ![Thẻ tra từ](docs/screenshots/lookup.png) | ![Bảng nổi](docs/screenshots/floating-panel.png) |
+
+| Ôn tập flashcard | Popup |
+|---|---|
+| ![Ôn tập](docs/screenshots/review.png) | ![Popup](docs/screenshots/popup.png) |
+
+## Cài đặt
+
+Extension chưa có trên Chrome Web Store. Cài từ mã nguồn (cần [Node.js](https://nodejs.org) 22 trở lên):
+
+```bash
+git clone https://github.com/leviethuyhoang/vocab-extension.git
+cd vocab-extension
+npm install
+npm run build
+```
+
+Sau đó mở `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn thư mục `.output/chrome-mv3`.
+Cần Chrome 109 trở lên (hoặc trình duyệt nhân Chromium như Edge, Brave, Cốc Cốc).
+
+## Dùng miễn phí hay cần API key?
+
+Mọi tính năng chính đều **miễn phí, không cần đăng ký**:
+
+| Tính năng | Miễn phí (mặc định) | Có Google API key |
+|---|---|---|
+| Dịch nghĩa | MyMemory (vài trăm từ mỗi ngày) | Google Cloud Translation, chính xác hơn (500.000 ký tự miễn phí mỗi tháng) |
+| Giọng đọc | Giọng người thật từ từ điển + giọng máy | Giọng Google tự nhiên, nhiều ngôn ngữ (1 triệu ký tự miễn phí mỗi tháng) |
+| Nhập bằng giọng nói | Nhận diện có sẵn của Chrome | Google Speech-to-Text |
+| Luyện phát âm | — | Google Speech-to-Text (60 phút miễn phí mỗi tháng) |
+
+Trong extension có **trang hướng dẫn lấy Google API key từng bước** cho người không rành kỹ thuật
+(Cài đặt → Google Cloud → "Chưa có key? Xem hướng dẫn"). Sau khi dán key, extension tự kiểm tra cả 3 dịch vụ
+và chỉ chỗ bật nếu thiếu. Key chỉ lưu trên máy bạn.
+
+![Cài đặt](docs/screenshots/settings.png)
+
+## Quyền riêng tư
+
+- Sổ từ vựng, cài đặt và ảnh **chỉ lưu trên máy bạn** (`chrome.storage` và IndexedDB của extension). Không có máy chủ riêng, không thu thập dữ liệu.
+- Extension chỉ gửi dữ liệu tới các dịch vụ cần cho tính năng bạn dùng:
+  - từ cần tra → [Free Dictionary API](https://dictionaryapi.dev);
+  - từ / câu cần dịch → MyMemory, hoặc Google Cloud nếu bạn nhập key của mình;
+  - từ cần tìm ảnh → Wikipedia, Openverse;
+  - đoạn ghi âm (khi bạn bấm micro) → Google Speech-to-Text nếu dùng key, hoặc nhận diện có sẵn của Chrome.
+- Quyền "đọc và thay đổi dữ liệu trên mọi trang" dùng để hiện nút lưu từ khi bạn bôi đen; extension không đọc nội dung trang khi bạn không bôi đen.
+
+## Phát triển
+
+Công nghệ: [WXT](https://wxt.dev) (Manifest V3), [Svelte 5](https://svelte.dev), TypeScript, Tailwind CSS v4,
+[shadcn-svelte](https://shadcn-svelte.com).
 
 ```bash
 npm install        # lần đầu
-npm run dev        # mở Chrome có cài sẵn extension, tự reload khi sửa code
-npm run build      # tạo bản để cài: .output/chrome-mv3
+npm run dev        # mở Chrome có cài sẵn extension, tự tải lại khi sửa code
 npm run check      # kiểm tra kiểu TypeScript + Svelte
+npm run build      # bản build: .output/chrome-mv3
 npm run zip        # đóng gói .zip để đăng Chrome Web Store
 ```
 
-Cài bản build: `chrome://extensions` → bật Developer mode → **Load unpacked** → chọn `.output/chrome-mv3`.
+Cấu trúc code, cách lưu dữ liệu và cách từng tính năng hoạt động: xem [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Chuyển dữ liệu từ bản extension cũ (thư mục `vocab-saver`)
+## Nguồn dữ liệu
 
-Bản mới có ID khác nên **không thấy sổ từ vựng cũ**. Cấu trúc dữ liệu giữ nguyên, nên:
-
-1. Ở bản cũ: mở sổ đầy đủ → **Sao lưu JSON**.
-2. Gỡ bản cũ khỏi `chrome://extensions` (để hai bản không cùng chèn nút nổi vào trang).
-3. Cài bản mới (Load unpacked `.output/chrome-mv3`).
-4. Ở bản mới: mở sổ đầy đủ → **Nhập JSON** → chọn file vừa sao lưu. Tag, phiên âm và tiến độ ôn tập được giữ nguyên.
-
-## Cấu trúc
-
-```
-entrypoints/
-  background.ts          Service worker: nơi duy nhất ghi dữ liệu; nhận lệnh từ các trang
-  offscreen/             Trang ẩn phát file âm thanh phát âm
-  popup/App.svelte       Popup khi bấm icon
-  vocab/App.svelte       Sổ đầy đủ (lọc, bảng, thao tác hàng loạt, cài đặt)
-  review/App.svelte      Ôn tập flashcard
-  content/               Giao diện nổi trên mọi trang (Shadow DOM, CSS riêng — không dùng Tailwind)
-lib/
-  background/            Logic của background: lưu từ, tag, từ điển, dịch, phát âm
-  components/            Component dùng chung (TagChip, SpeakButton, SettingsPanel, ConfirmHost…)
-  components/ui/         Component shadcn-svelte (thêm bằng: npx shadcn-svelte@latest add <tên>)
-  stores.ts              Dữ liệu dùng chung, tự đồng bộ với chrome.storage
-  srs.ts                 Lịch ôn tập ngắt quãng
-  theme.ts               Theme (Sáng/Tối/Giấy + màu nhấn), nối vào biến màu của shadcn
-  words.ts               Hàm xử lý từ, tag, tìm kiếm, xuất file
-assets/app.css           Tailwind v4 + bảng màu shadcn theo theme
-public/icon/             Icon extension (16/32/48/128)
-```
-
-Dữ liệu trong `chrome.storage.local`: `words` (sổ từ vựng), `settings` (cài đặt),
-`lastTags` (tag dùng lần trước ở bảng nổi), `reviewSelection` (từ chọn để ôn).
-
-## Đa ngôn ngữ (Tiếng Việt / English)
-
-- Người dùng đổi ngôn ngữ trong **Cài đặt → Ngôn ngữ** (Tự động theo trình duyệt / Tiếng Việt / English); popup, sổ, ôn tập, bảng nổi và thông báo từ background đổi theo ngay.
-- Từ điển: `lib/i18n/vi/*.ts` (bản gốc) và `lib/i18n/en/*.ts` (bản dịch, TypeScript báo lỗi nếu thiếu khoá).
-- Trong component: `import { t, fmt } from "@/lib/i18n"` → `{$t("khoá", { tham số })}`, `$fmt.num(n)`, `$fmt.date(ms)`.
-- Tên / mô tả extension trong trang Extensions: `public/_locales/<ngôn ngữ>/messages.json` (theo ngôn ngữ trình duyệt).
-- Thêm ngôn ngữ mới: xem chú thích đầu `lib/i18n/core.ts`.
-
-## Ảnh minh hoạ tự động
-
-- Khi lưu từ, background tìm ảnh miễn phí: Wikipedia (ảnh đại diện bài viết) trước, không có thì Openverse (ảnh giấy phép mở). Tắt trong Cài đặt → "Tự thêm ảnh minh hoạ".
-- Ảnh thu nhỏ 480px, nén WebP (~20 KB/ảnh), lưu trong IndexedDB của extension (`lib/background/images.ts`); thông tin nguồn / giấy phép ở `word.image`.
-- Từ cũ chưa có ảnh: mỗi lần mở trang sổ, tìm thêm tối đa 8 từ.
-- Bấm vào ảnh (trang sổ, popup) để xem lớn, xem nguồn, "Ảnh khác" hoặc "Bỏ ảnh".
-- Tự đặt ảnh: "Tải ảnh lên", dán link ảnh (ô "Dán link ảnh" hoặc Ctrl+V; trang chặn tải thì extension xin quyền riêng trang đó — `optional_host_permissions`), dán ảnh (Ctrl+V) khi menu ảnh đang mở, hoặc kéo thả ảnh vào ô ảnh / menu. Ảnh được thu nhỏ + nén ở phía trang (`lib/image-file.ts`) rồi gửi background lưu (`IMAGE_SET`). Trong popup chỉ dán được (hộp chọn file làm popup tự đóng).
-- File sao lưu JSON chưa kèm ảnh: nhập lại thì ảnh được tìm lại tự động.
-
-## Dịch vụ dịch & trang hướng dẫn lấy API key
-
-- Cài đặt → Dịch nghĩa → "Dịch bằng": MyMemory (miễn phí, mặc định) hoặc Google Cloud Translation (API key của người dùng, chỉ lưu trên máy).
-- Trang `guide.html#<dịch vụ>` (entrypoints/guide): hướng dẫn từng bước cho người dùng phổ thông, có đánh dấu "đã xong", dán + kiểm tra key ngay trong trang, mục lỗi thường gặp.
-- Thêm dịch vụ mới: một mục trong `lib/translate-providers.ts`, hướng dẫn trong `lib/guides/<id>.ts`, chữ trong `lib/i18n/{vi,en}/guide.ts`, code gọi API trong `lib/background/translate.ts`. DeepL và Microsoft Translator đã có chỗ ("Sắp có").
-- Giọng đọc Google (Cloud Text-to-Speech): Cài đặt → Phát âm → "Giọng đọc" (ghi âm từ điển + giọng Chrome / ghi âm từ điển + giọng Google / luôn giọng Google). Dùng chung API key với dịch (`lib/background/google-tts.ts`).
-- Đọc nhiều ngôn ngữ (`lib/lang.ts`: đoán ngôn ngữ; `lib/speech-lang.ts`: mã giọng đọc / nhận diện): nút 🔊 cạnh nghĩa (sổ, bảng nổi, thẻ ôn tập, thẻ tra từ) đọc theo ngôn ngữ "Dịch sang". Chữ không phải tiếng Anh (đoán theo chữ viết: chữ Việt có dấu, Hán, Nhật, Hàn, Thái, Kirin) bỏ qua từ điển, dùng giọng Google của ngôn ngữ đó (vd. `vi-VN-Neural2-A`) nếu đang chọn giọng Google, không thì giọng máy của ngôn ngữ đó; máy không có giọng thì báo rõ thay vì đọc bằng giọng Anh.
-- Dịch từ nhiều thứ tiếng (`lib/background/translate.ts` → `translateDetailed`): chữ Latin có trong từ điển tiếng Anh coi là tiếng Anh (kể cả "résumé"); chữ viết rõ ràng (Việt có dấu, Nhật, Hàn, Thái, Nga; chữ Hán xem câu ngữ cảnh có kana không) đoán trước; còn lại để Google / MyMemory tự nhận diện. Ngôn ngữ nhận ra lưu vào `Word.lang` (hiện nhãn "JA", "FR"… cạnh từ), dùng để chọn giọng đọc, bỏ tra từ điển tiếng Anh và ẩn luyện phát âm. Chữ đã cùng ngôn ngữ "Dịch sang" thì không dịch.
-- Ảnh cho từ tiếng khác (`searchImages` trong `lib/background/images.ts`): Wikipedia đúng ngôn ngữ của từ (vd. ja.wikipedia.org cho 散歩), rồi dịch từ sang tiếng Anh để tìm thêm trên Wikipedia tiếng Anh + Openverse. Từ tiếng khác từng bị bỏ qua ở bản cũ được tìm lại tự động khi mở sổ.
-- Nhập bằng giọng nói trong form thêm từ (`lib/components/DictateButton.svelte`, `lib/mic.ts`): nút micro trong ô "Từ" (tiếng Anh theo giọng Mỹ/Anh) và ô "Nghĩa" (ngôn ngữ "Dịch sang"). Có Google key + Speech-to-Text API thì ghi âm (tự dừng khi ngừng nói) và gửi Google (`STT_DICTATE`); không có thì dùng nhận diện có sẵn của Chrome (Web Speech API). Popup không tự hỏi quyền micro: lần đầu mở `vocab.html#mic` để cấp quyền một lần. Không hiện trên bảng nổi trong trang web.
-- Cài đặt tách 2 mục: **Giọng đọc** (đọc từ: ghi âm từ điển / Google / giọng máy, tốc độ, giọng Mỹ/Anh) và **Ghi âm & nhận diện giọng nói** (`sttEngine`: tự động / Google / Chrome, `sttSilence`: tự dừng sau bao lâu im lặng, trạng thái quyền micro, bật/tắt micro ở form thêm từ `dictateOn` và luyện phát âm `pronounceOn`).
-- **Cách lưu sổ** (`lib/background/store.ts`, `lib/word-keys.ts`): mỗi từ một mục `w:<id>` trong `chrome.storage.local`, thứ tự ở `wordIds`, tổng số từ ở `wordStats`. Lưu / sửa / chấm một thẻ chỉ ghi đúng từ đó (`patchWord`) thay vì ghi lại cả sổ; `setWords` tự so khác biệt. Sổ cũ dạng mảng `words` tự chuyển ở lần chạy đầu. Danh sách ảnh dự phòng ("Ảnh khác") nằm trong IndexedDB (store `candidates`), từ chỉ giữ ảnh đang dùng (`image.current`, `image.total`).
-- **Content script nhẹ** (`entrypoints/content/index.ts`, ~20 KB, CSS viết tay `assets/content-lite.css`): chỉ có nút "Tra | Lưu từ" và nút nổi (đọc `wordStats`, không đọc cả sổ). Bảng nổi đầy đủ (`entrypoints/floating-ui.ts`, Svelte + Tailwind) được `import()` khi người dùng bấm lần đầu, rồi nhận lại việc đang làm dở (`InitialAction`).
-- Giới hạn khi tải ảnh (tự tìm hoặc link dán vào, `download` trong `lib/background/images.ts`): tối đa 20 MB (đọc dần, dừng ngay khi vượt, kể cả khi máy chủ không báo kích thước), 50 megapixel (đọc kích thước từ đầu file PNG/JPEG/GIF/WebP trước khi giải nén), 20 giây. Ảnh lưu lại luôn là 480px WebP.
-- Kiểm tra Google API key (`lib/background/google-check.ts`, `lib/google-check.ts`): nút "Kiểm tra" (và tự chạy mỗi khi đổi key) gọi thử thật cả 3 API (Dịch, Text-to-Speech, Speech-to-Text) bằng yêu cầu rất nhỏ, phân loại lỗi (key sai, chưa bật API, key giới hạn API, giới hạn theo website, chưa bật thanh toán) và lưu vào `chrome.storage.local.googleCheck`. Giao diện khoá lựa chọn/tính năng của API chưa dùng được, hiện nút mở đúng trang Google Cloud Console để sửa; background tự dùng phương án thay thế (MyMemory, ghi âm từ điển + giọng máy).
-- Mức dùng Google trong tháng: extension tự đếm số ký tự đã dịch / đọc (`lib/background/google-usage.ts`) và hiện trong mục Google Cloud của Cài đặt. Cloud Monitoring API không dùng được với API key (cần OAuth / service account).
-- Luyện phát âm (Google Speech-to-Text): nút micro "Đọc thử" dưới thẻ ôn tập và cạnh mỗi từ trong bảng sổ (`lib/components/PronounceCheck.svelte`). Ghi âm tối đa 3,5 giây (WebM/Opus), background gửi Google (`lib/background/google-stt.ts`), trang chấm Chuẩn / Gần đúng / Chưa đúng. Đếm số giây đã dùng (miễn phí 60 phút/tháng). Chỉ hiện khi đã có Google API key; popup không xin quyền micro được nên không có nút này.
-
-## Thẻ tra từ khi bôi đen
-
-- Bôi đen trên trang web → nút đôi "Tra | Lưu từ". "Tra" mở thẻ (`entrypoints/content/LookupCard.svelte`): từ + phiên âm + nghe, từ loại, định nghĩa tiếng Anh, câu ngữ cảnh đang đọc, ví dụ, từ đồng nghĩa; nút EN ⇄ ngôn ngữ đích để xem bản dịch (theo "Dịch sang" + dịch vụ dịch đang chọn); lưu vào sổ một chạm.
-- Cài đặt → Trên trang web → "Bôi đen là mở luôn thẻ tra từ" (từ / cụm ≤ 4 chữ).
-- Dữ liệu: Free Dictionary API (`lookupEntry` trong `lib/background/dictionary.ts`), message `LOOKUP` / `LOOKUP_TRANSLATE`.
+- Định nghĩa, phiên âm, giọng người thật: [Free Dictionary API](https://dictionaryapi.dev) (dữ liệu [Wiktionary](https://www.wiktionary.org), CC BY-SA).
+- Ảnh minh hoạ: [Wikipedia](https://www.wikipedia.org) và [Openverse](https://openverse.org); nguồn và giấy phép của từng ảnh hiện trong menu ảnh.
+- Dịch: [MyMemory](https://mymemory.translated.net), [Google Cloud Translation](https://cloud.google.com/translate).
+- Icon: [Lucide](https://lucide.dev).

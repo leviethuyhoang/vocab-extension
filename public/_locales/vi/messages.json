@@ -1,0 +1,5 @@
+{
+  "extName": { "message": "Sổ từ vựng" },
+  "extDescription": { "message": "Lưu từ vựng bằng cách bôi đen trên trang web hoặc nhập tay." },
+  "cmdSave": { "message": "Lưu từ đang bôi đen" }
+}

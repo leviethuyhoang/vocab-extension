@@ -1,0 +1,452 @@
+<script lang="ts">
+  // Phần cài đặt dùng chung: popup (variant="popup", gọn) và hộp Cài đặt của sổ đầy đủ (variant="page").
+  // Mọi cài đặt nằm trong chrome.storage.local "settings"; đổi ở đâu thì popup, sổ, ôn tập và
+  // bảng nổi trên trang đều tự cập nhật.
+  import Database from "@lucide/svelte/icons/database";
+  import KeyRound from "@lucide/svelte/icons/key-round";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import ImageIcon from "@lucide/svelte/icons/image";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
+  import Play from "@lucide/svelte/icons/play";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import { Button } from "@/lib/components/ui/button";
+  import { Label } from "@/lib/components/ui/label";
+  import { Slider } from "@/lib/components/ui/slider";
+  import { Switch } from "@/lib/components/ui/switch";
+  import ChoiceSelect from "./ChoiceSelect.svelte";
+  import GoogleCloudPanel from "./GoogleCloudPanel.svelte";
+  import { LOCALES, locale, resolveLocale, t, targetLangName, type Locale, type MessageKey } from "@/lib/i18n";
+  import { languageName, TRANSLATE_TARGETS, translateTarget } from "@/lib/translate-langs";
+  import { guidePath } from "@/lib/translate-providers";
+  import { send, speak } from "@/lib/messages";
+  import { googleApis, googleCheck, settings, updateSettings, words } from "@/lib/stores";
+  import { API_INFO, FIX_LABEL, fixUrl, type GoogleApi } from "@/lib/google-check";
+  import { applyTheme, HEX_COLOR, THEME_ACCENTS, THEME_MODES, themeLabelKey } from "@/lib/theme";
+  import type { Settings, Word } from "@/lib/types";
+  import { cn } from "@/lib/utils";
+
+  let {
+    variant = "page",
+    sampleWord,
+    onstatus,
+  }: {
+    variant?: "popup" | "page";
+    sampleWord?: () => Word | undefined;
+    onstatus?: (text: string, isError?: boolean) => void;
+  } = $props();
+
+  const s = $derived($settings);
+  const isCustom = $derived(s.accentColor === "custom" && HEX_COLOR.test(s.customAccent || ""));
+  const chosenAccent = $derived(isCustom ? "custom" : s.accentColor && s.accentColor in THEME_ACCENTS ? s.accentColor : "blue");
+
+  // Ô chọn ngôn ngữ: "Tự động (English)" cho biết trình duyệt đang được hiểu là ngôn ngữ nào.
+  const languageOptions = $derived([
+    { value: "auto", label: $t("settings.languageAuto", { name: LOCALES[resolveLocale("auto")].name }) },
+    ...(Object.entries(LOCALES) as [Locale, { name: string }][]).map(([value, { name }]) => ({ value, label: name })),
+  ]);
+
+  // Ô "Dịch sang": tên ngôn ngữ do trình duyệt viết theo ngôn ngữ giao diện, xếp theo ABC.
+  const targetOptions = $derived(
+    TRANSLATE_TARGETS.map((value) => ({ value, label: languageName(value, LOCALES[$locale].bcp47) })).sort((a, b) =>
+      a.label.localeCompare(b.label, LOCALES[$locale].bcp47)
+    )
+  );
+
+  // ---------- Dịch vụ dịch ----------
+  const provider = $derived(s.translateProvider === "google" ? "google" : "mymemory");
+  // Giọng đọc (Settings.speechEngine) và mục Google Cloud dùng chung API key cho dịch + giọng đọc.
+  const engine = $derived(s.speechEngine === "google" || s.speechEngine === "dictionary-google" ? s.speechEngine : "default");
+  const usesGoogle = $derived(provider === "google" || engine !== "default");
+  // Giọng Google và dịch bằng Google cần API key: chưa có key thì khoá các lựa chọn đó và gợi ý thêm key.
+  const hasKey = $derived(!!s.googleApiKey?.trim());
+  // Có key nhưng API tương ứng chưa bật (theo lần kiểm tra key gần nhất) cũng khoá lựa chọn và chỉ chỗ bật.
+  const apiOf = (kind: "speech" | "translate"): GoogleApi => (kind === "speech" ? "tts" : "translate");
+  const locked = (kind: "speech" | "translate") => $googleApis[apiOf(kind)] === "nokey" || $googleApis[apiOf(kind)] === "fail";
+  const lockHint = (kind: "speech" | "translate") => (!hasKey ? $t("settings.needsKey") : $googleApis[apiOf(kind)] === "fail" ? $t("settings.needsApi") : undefined);
+  function showCheck() {
+    const box = variant === "page" ? document.getElementById("google-check") : null;
+    if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
+    else chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") });
+  }
+  function addKey() {
+    const field = variant === "page" ? document.getElementById("set-gkey") : null;
+    if (field) {
+      field.scrollIntoView({ behavior: "smooth", block: "center" });
+      field.focus({ preventScroll: true });
+    } else chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") });
+  }
+  const openGuide = () => chrome.tabs.create({ url: chrome.runtime.getURL(guidePath("google")) });
+
+  // Thanh trượt: cập nhật số ngay khi kéo, thả tay mới lưu.
+  let rate = $state(1);
+  $effect(() => {
+    rate = s.speechRate ?? 1;
+  });
+
+  // defaultOn: công tắc chưa từng bật/tắt thì coi là bật (đa số) hay tắt (vd. lookupAuto).
+  const on = (key: keyof Settings, defaultOn = true) => (defaultOn ? s[key] !== false : s[key] === true);
+  const toggle = (key: keyof Settings) => (checked: boolean) => updateSettings({ [key]: checked });
+
+  let testing = $state(false);
+  async function testVoice() {
+    const w = sampleWord?.() || ({ word: "pronunciation" } as Word);
+    onstatus?.($t("settings.reading", { word: w.word }));
+    testing = true;
+    const res = await speak(w.word, w.id);
+    testing = false;
+    if (!res.ok) return onstatus?.($t("settings.readFailed", { error: res.error || $t("common.unknownError") }), true);
+    const whoKey = ({ uk: "settings.accentUk", us: "settings.accentUs", au: "settings.accentAu" } as Record<string, MessageKey>)[res.accent || ""];
+    const who = whoKey ? $t(whoKey) : "";
+    onstatus?.(
+      res.source === "google"
+        ? $t("settings.readGoogle", { word: w.word })
+        : res.source === "dictionary"
+        ? who
+          ? $t("settings.readHumanWho", { word: w.word, who })
+          : $t("settings.readHuman", { word: w.word })
+        : res.note
+          ? $t("settings.readMachineNote", { word: w.word, note: res.note })
+          : $t("settings.readMachine", { word: w.word })
+    );
+  }
+
+  // Ô chọn màu tuỳ ý: kéo trong bảng màu thì xem trước ngay, đóng bảng màu mới lưu.
+  // Trong popup không dùng được (popup tự đóng khi bảng chọn màu của hệ điều hành mở ra),
+  // nên chấm cầu vồng mở hộp Cài đặt của sổ đầy đủ.
+  function previewColor(e: Event) {
+    const color = (e.currentTarget as HTMLInputElement).value;
+    applyTheme(document.documentElement, { ...s, accentColor: "custom", customAccent: color });
+  }
+
+  // Dung lượng đang dùng (extension có quyền unlimitedStorage nên không bị giới hạn 10 MB).
+  let storage = $state<{ used: string; per: number; images: number; imageSize: string } | null>(null);
+  $effect(() => {
+    const count = $words.length;
+    const timer = setTimeout(async () => {
+      const used = await chrome.storage.local.getBytesInUse(null);
+      const img = await send<{ ok: boolean; count?: number; bytes?: number }>({ type: "IMAGE_USAGE" });
+      storage = {
+        used: size(used),
+        per: count ? Math.round(used / count) : 0,
+        images: img.count ?? 0,
+        imageSize: size(img.bytes ?? 0),
+      };
+    }, 300);
+    return () => clearTimeout(timer);
+  });
+
+  const size = (b: number) => (b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1024 / 1024).toFixed(2)} MB`);
+
+  const rowClass = $derived(variant === "popup" ? "flex items-center gap-2 text-sm" : "flex items-center gap-3");
+  const labelClass = $derived(variant === "popup" ? "w-20 shrink-0" : "w-24 shrink-0");
+</script>
+
+{#snippet section(title: string)}
+  {#if variant === "page"}<h3 class="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>{/if}
+{/snippet}
+
+{#snippet languageRow()}
+  <div class={rowClass}>
+    <Label class={labelClass} for="set-lang-{variant}">{$t("settings.language")}</Label>
+    <div class="min-w-0 flex-1"><ChoiceSelect
+      id="set-lang-{variant}"
+      full
+      value={s.language === "vi" || s.language === "en" ? s.language : "auto"}
+      options={languageOptions}
+      onchange={(v) => updateSettings({ language: v as Settings["language"] })}
+    /></div>
+  </div>
+{/snippet}
+
+<!-- Gợi ý / cảnh báo dưới ô chọn khi lựa chọn Google cần API key mà chưa có key. -->
+{#snippet keyHint(kind: "speech" | "translate", chosen: boolean)}
+  {#if !hasKey && variant === "popup" && !chosen}
+    <!-- Popup chật: gợi ý một dòng -->
+    <p class="-mt-1 flex items-center gap-1.5 pl-22 text-xs text-muted-foreground">
+      <KeyRound class="size-3 shrink-0 text-brand-text" />
+      <span class="truncate">{kind === "speech" ? $t("settings.unlockSpeechShort") : $t("settings.unlockTranslateShort")}</span>
+      <button type="button" class="shrink-0 font-medium text-brand-text hover:underline" onclick={addKey}>{$t("settings.addKey")}</button>
+    </p>
+  {:else if !hasKey}
+    <div
+      class={cn(
+        "flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs",
+        chosen ? "border-warning/50 bg-warning/10" : "border-dashed bg-muted/40",
+        variant === "page" ? "mb-3 ml-27" : "mt-0.5"
+      )}
+    >
+      {#if chosen}<TriangleAlert class="mt-px size-3.5 shrink-0 text-warning" />{:else}<KeyRound class="mt-px size-3.5 shrink-0 text-brand-text" />{/if}
+      <div class="flex min-w-0 flex-col gap-1">
+        <span class={chosen ? "" : "text-muted-foreground"}>
+          {chosen
+            ? kind === "speech" ? $t("settings.fallbackSpeech") : $t("settings.fallbackTranslate")
+            : kind === "speech" ? $t("settings.unlockSpeech") : $t("settings.unlockTranslate")}
+        </span>
+        <span class="flex flex-wrap gap-x-3 gap-y-1">
+          <button type="button" class="font-medium text-brand-text hover:underline" onclick={addKey}>{$t("settings.addKey")}</button>
+          <button type="button" class="font-medium text-muted-foreground hover:text-foreground hover:underline" onclick={openGuide}>{$t("settings.keyGuideShort")}</button>
+        </span>
+      </div>
+    </div>
+  {:else if $googleApis[apiOf(kind)] === "fail"}
+    {@const api = apiOf(kind)}
+    {@const url = $googleCheck ? fixUrl(api, $googleCheck.results[api]) : null}
+    <div
+      class={cn(
+        "flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs",
+        chosen ? "border-warning/50 bg-warning/10" : "border-dashed bg-muted/40",
+        variant === "page" ? "mb-3 ml-27" : "mt-0.5"
+      )}
+    >
+      <TriangleAlert class={cn("mt-px size-3.5 shrink-0", chosen ? "text-warning" : "text-muted-foreground")} />
+      <div class="flex min-w-0 flex-col gap-1">
+        <span class={chosen ? "" : "text-muted-foreground"}>
+          {$t(kind === "speech" ? "settings.apiOffSpeech" : "settings.apiOffTranslate", { api: API_INFO[api].name })}
+          {#if chosen}{kind === "speech" ? $t("settings.fallbackSpeechNow") : $t("settings.fallbackTranslateNow")}{/if}
+        </span>
+        <span class="flex flex-wrap gap-x-3 gap-y-1">
+          {#if url && $googleCheck && FIX_LABEL[$googleCheck.results[api].code]}
+            <a href={url} target="_blank" rel="noopener" class="font-medium text-brand-text hover:underline">{$t(FIX_LABEL[$googleCheck.results[api].code]!)}</a>
+          {/if}
+          <button type="button" class="font-medium text-muted-foreground hover:text-foreground hover:underline" onclick={showCheck}>{$t("settings.seeCheck")}</button>
+        </span>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
+<div class={cn("flex flex-col", variant === "popup" ? "gap-2.5" : "gap-0 divide-y")}>
+  <!-- Giao diện (+ Ngôn ngữ trong popup) -->
+  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
+    {@render section($t("settings.sectionAppearance"))}
+    {#if variant === "popup"}{@render languageRow()}{/if}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-theme-{variant}">{variant === "popup" ? $t("settings.appearance") : $t("settings.mode")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-theme-{variant}"
+        full
+        value={s.theme && THEME_MODES.includes(s.theme) ? s.theme : "auto"}
+        options={THEME_MODES.map((value) => ({ value, label: $t(themeLabelKey(value)) }))}
+        onchange={(v) => updateSettings({ theme: v as Settings["theme"] })}
+      /></div>
+    </div>
+    <div class={rowClass}>
+      <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.accent")}</span>
+      <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={$t("settings.accent")}>
+        {#each Object.entries(THEME_ACCENTS) as [key, { accent }] (key)}
+          {@const name = $t(`accent.${key}` as MessageKey)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={chosenAccent === key}
+            aria-label={name}
+            title={name}
+            class={cn(
+              "size-5 rounded-full shadow-[inset_0_0_0_2px_rgb(255_255_255/0.25)] transition-transform hover:scale-115 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3",
+              chosenAccent === key && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+            )}
+            style="background: {accent}"
+            onclick={() => updateSettings({ accentColor: key })}
+          ></button>
+        {/each}
+        <!-- Chấm cầu vồng: tự chọn màu bất kỳ -->
+        <label
+          class={cn(
+            "relative size-5 cursor-pointer rounded-full transition-transform hover:scale-115 active:scale-95 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring",
+            isCustom && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+          )}
+          style="background: radial-gradient(circle, {isCustom ? s.customAccent : 'transparent'} 0 52%, transparent 54%), conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)"
+          title={variant === "popup" ? $t("settings.customColorPopup") : $t("settings.customColor")}
+        >
+          {#if variant === "page"}
+            <input
+              type="color"
+              class="absolute inset-0 size-full cursor-pointer opacity-0"
+              aria-label={$t("settings.customColorLabel")}
+              value={HEX_COLOR.test(s.customAccent || "") ? s.customAccent : "#2563eb"}
+              oninput={previewColor}
+              onchange={(e) => updateSettings({ accentColor: "custom", customAccent: (e.currentTarget as HTMLInputElement).value })}
+            />
+          {:else}
+            <button
+              type="button"
+              class="absolute inset-0 rounded-full"
+              aria-label={$t("settings.customColorPopup")}
+              onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") })}
+            ></button>
+          {/if}
+        </label>
+      </div>
+    </div>
+    {#if variant === "page"}
+      <p class="mt-2 text-xs text-muted-foreground">{$t("settings.appearanceHint")}</p>
+    {/if}
+  </section>
+
+  {#if variant === "page"}
+    <section class="py-4">
+      {@render section($t("settings.sectionLanguage"))}
+      {@render languageRow()}
+      <p class="mt-2 text-xs text-muted-foreground">{$t("settings.languageHint")}</p>
+    </section>
+  {/if}
+
+  <!-- Phát âm -->
+  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
+    {@render section($t("settings.sectionSpeech"))}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-engine-{variant}">{$t("settings.engine")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-engine-{variant}"
+        full
+        value={engine}
+        options={[
+          { value: "default", label: $t("settings.engineDefault") },
+          { value: "dictionary-google", label: $t("settings.engineDictGoogle"), disabled: locked("speech"), hint: lockHint("speech") },
+          { value: "google", label: $t("settings.engineGoogle"), disabled: locked("speech"), hint: lockHint("speech") },
+        ]}
+        onchange={(v) => updateSettings({ speechEngine: v as Settings["speechEngine"] })}
+      /></div>
+    </div>
+    {@render keyHint("speech", engine !== "default")}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.rate")}</span>
+      <Slider
+        type="single"
+        bind:value={rate}
+        min={0.5}
+        max={1.5}
+        step={0.1}
+        class="flex-1"
+        onValueCommit={(v: number) => updateSettings({ speechRate: Number(v) })}
+      />
+      <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{Number(rate).toFixed(1)}×</span>
+    </div>
+    <div class={rowClass}>
+      <Label class={labelClass} for="set-accent-{variant}">{$t("settings.voice")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-accent-{variant}"
+        full
+        value={s.accent === "uk" ? "uk" : "us"}
+        options={[
+          { value: "us", label: $t("settings.voiceUs") },
+          { value: "uk", label: $t("settings.voiceUk") },
+        ]}
+        onchange={(v) => updateSettings({ accent: v as "us" | "uk" })}
+      /></div>
+      <Button variant="outline" size="sm" disabled={testing} onclick={testVoice}><Play /> {$t("settings.testVoice")}</Button>
+    </div>
+    {#if variant === "page"}
+      <p class="mt-2 text-xs text-muted-foreground">{engine === "default" ? $t("settings.speechHint") : $t("settings.speechHintGoogle")}</p>
+    {/if}
+  </section>
+
+  <!-- Dịch nghĩa + trên trang web -->
+  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2"}>
+    {@render section($t("settings.sectionTranslate"))}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-provider-{variant}">{$t("settings.provider")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-provider-{variant}"
+        full
+        value={provider}
+        options={[
+          { value: "mymemory", label: $t("settings.providerMyMemory") },
+          { value: "google", label: $t("settings.providerGoogle"), disabled: locked("translate"), hint: lockHint("translate") },
+        ]}
+        onchange={(v) => updateSettings({ translateProvider: v as Settings["translateProvider"] })}
+      /></div>
+    </div>
+    {@render keyHint("translate", provider === "google")}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-target-{variant}">{$t("settings.translateTo")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-target-{variant}"
+        full
+        value={translateTarget(s)}
+        options={targetOptions}
+        onchange={(v) => updateSettings({ translateTo: v })}
+      /></div>
+    </div>
+    {@render toggleRow(
+      "autoTranslate",
+      $t("settings.autoTranslate", { lang: $targetLangName }),
+      variant === "page" ? `${provider === "google" ? $t("settings.autoTranslateHintGoogle") : $t("settings.autoTranslateHint")} ${$t("settings.translateToHint")}` : ""
+    )}
+    {@render toggleRow("autoImage", $t("settings.autoImage"), variant === "page" ? $t("settings.autoImageHint") : "")}
+  </section>
+
+  <!-- Google Cloud: API key + kiểm tra + mức dùng (chỉ hiện khi đang dùng dịch hoặc giọng đọc của Google) -->
+  {#if usesGoogle || variant === "page"}
+    <section class={variant === "page" ? "py-4" : "flex flex-col gap-1"}>
+      {@render section("Google Cloud")}
+      <GoogleCloudPanel {variant} />
+    </section>
+  {/if}
+
+  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2"}>
+    {@render section($t("settings.sectionOnPage"))}
+    {@render toggleRow("showButton", $t("settings.showButton"), variant === "page" ? $t("settings.showButtonHint") : "")}
+    {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), variant === "page" ? $t("settings.lookupAutoHint") : "", false)}
+    {@render toggleRow("showFab", $t("settings.showFab"), variant === "page" ? $t("settings.showFabHint") : "")}
+    {#if variant === "page"}
+      <Button
+        variant="outline"
+        size="sm"
+        class="mt-1 self-start"
+        onclick={async () => {
+          await updateSettings({ fabPos: null, showFab: true });
+          onstatus?.($t("settings.resetFabDone"));
+        }}
+      >
+        <RotateCcw /> {$t("settings.resetFab")}
+      </Button>
+    {/if}
+  </section>
+
+  <!-- Dữ liệu -->
+  {#if storage}
+    <section class={variant === "page" ? "py-4" : ""}>
+      {@render section($t("settings.sectionData"))}
+      <div class="flex items-center gap-2 text-sm">
+        <Database class="size-4 shrink-0 text-muted-foreground" />
+        <span>
+          {$t("settings.storageUsed", { size: storage.used })}{#if storage.per}<span class="text-muted-foreground"> · {$t("settings.storagePer", { n: storage.per })}</span>{/if}
+        </span>
+      </div>
+      {#if storage.images}
+        <div class="mt-1 flex items-center gap-2 text-sm">
+          <ImageIcon class="size-4 shrink-0 text-muted-foreground" />
+          <span>{$t("settings.imageUsage", { n: storage.images, count: storage.images, size: storage.imageSize })}</span>
+        </div>
+      {/if}
+      <p class={cn("text-xs text-muted-foreground", variant === "page" ? "mt-2" : "mt-1")}>
+        {variant === "page" ? $t("settings.storageHint") : $t("settings.storageHintShort")}
+      </p>
+    </section>
+  {/if}
+
+  {#if variant === "page"}
+    {@const [before, after = ""] = $t("settings.shortcutText").split("{keys}")}
+    <section class="py-4">
+      {@render section($t("settings.sectionShortcuts"))}
+      <p class="mb-2 text-sm text-muted-foreground">
+        {before}<kbd class="kbd">Alt</kbd>+<kbd class="kbd">Shift</kbd>+<kbd class="kbd">S</kbd>{after}
+      </p>
+      <Button variant="outline" size="sm" onclick={() => chrome.tabs.create({ url: "chrome://extensions/shortcuts" })}>
+        <Keyboard /> {$t("settings.changeShortcut")}
+      </Button>
+    </section>
+  {/if}
+</div>
+
+
+{#snippet toggleRow(key: keyof Settings, label: string, hint = "", defaultOn = true)}
+  <label class={cn("flex cursor-pointer items-start gap-3", variant === "page" && "mb-3")}>
+    <Switch checked={on(key, defaultOn)} onCheckedChange={toggle(key)} class="mt-0.5" />
+    <span class="text-sm leading-snug">
+      {label}
+      {#if hint}<small class="block text-xs text-muted-foreground">{hint}</small>{/if}
+    </span>
+  </label>
+{/snippet}

@@ -1,0 +1,57 @@
+import type { Dict } from "../dict";
+import type vi from "../vi/review";
+
+export default {
+  "review.title": "Flashcard review",
+  "review.subtitle": "Spaced repetition: words you know well come back later, words you forget come back sooner.",
+  "review.backToNotebook": "Back to notebook",
+
+  "review.setupTitle": "Choose words to review",
+  "review.sourceAria": "Which words to review?",
+  "review.sourceDue": "Due today",
+  "review.sourceDueHint": "New words and words due for review.",
+  "review.sourceAll": "All words",
+  "review.sourceAllHint": "Ignore the review schedule.",
+  "review.sourceTags": "By tag",
+  "review.sourceTagsHint": "Pick one or more tags below.",
+  "review.noTags": "No tags yet.",
+  "review.sourceSelection": "Words selected in the notebook",
+
+  "review.limit": "Cards",
+  "review.limitN": "{n} cards",
+  "review.limitAll": "All",
+  "review.direction": "Direction",
+  "review.dirWord": "Word → Meaning",
+  "review.dirMeaning": "Meaning → Word",
+  "review.dirMixed": "Mixed",
+  "review.autoSpeak": "Read words aloud automatically",
+
+  "review.allDueDone": "You've reviewed all due words today. Choose “All words” to keep going.",
+  "review.missingMeaning": "{count} words have no meaning yet, so they're left out.",
+  "review.missingMeaning_one": "{count} word has no meaning yet, so it's left out.",
+  "review.start": "Review {count} cards",
+  "review.start_one": "Review {count} card",
+  "review.nothingToReview": "No cards to review",
+
+  "review.stop": "Stop",
+  "review.cardBack": "Back of card",
+  "review.cardFront": "Flashcard, click to flip",
+  "review.askMeaning": "What does this word mean?",
+  "review.askWord": "Which English word has this meaning?",
+  "review.flipHintBefore": "Click the card or press",
+  "review.flipHintAfter": "to flip",
+  "review.shortcut": "Shortcut: {key}",
+  "review.saveFailed": "Couldn't save the result for this card",
+
+  "review.doneGreat": "Excellent!",
+  "review.doneGood": "Nice work!",
+  "review.doneKeepGoing": "Keep going — a bit more practice!",
+  "review.statReviewed": "cards reviewed",
+  "review.statRemembered": "remembered",
+  "review.statForgot": "forgot",
+  "review.statRate": "recall rate",
+  "review.forgotTitle": "Words you forgot",
+  "review.retryForgot": "Review {count} forgotten words",
+  "review.retryForgot_one": "Review {count} forgotten word",
+  "review.newSession": "New session",
+} satisfies Dict<typeof vi>;

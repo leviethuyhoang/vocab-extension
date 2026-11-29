@@ -1,0 +1,10 @@
+node_modules
+.output
+.wxt
+*.log
+.DS_Store
+.env
+.env.*
+*.zip
+*.crx
+*.pem

@@ -1,0 +1,5 @@
+{
+  "extName": { "message": "Vocab Notebook" },
+  "extDescription": { "message": "Save vocabulary by highlighting words on any web page, or type them in." },
+  "cmdSave": { "message": "Save the highlighted word" }
+}

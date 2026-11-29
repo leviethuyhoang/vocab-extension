@@ -1,0 +1,379 @@
+<script lang="ts">
+  // Giao diện nổi trên mọi trang web:
+  //  1. Nút "+ Lưu từ" hiện cạnh chữ khi bôi đen.
+  //  2. Nút nổi cố định ở góc (kéo thả được, nhớ vị trí); bấm vào mở bảng mini để thêm / tra nhanh.
+  //  3. Thông báo (toast).
+  // Dùng CHUNG thiết kế với popup: Tailwind + component shadcn (assets/content.css, assets/theme.css),
+  // cùng form thêm từ (AddWordForm) và thẻ từ (WordCard) — popup đổi gì, bảng nổi đổi theo.
+  import { BitsConfig } from "bits-ui";
+  import BookOpen from "@lucide/svelte/icons/book-open";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import CircleAlert from "@lucide/svelte/icons/circle-alert";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
+  import Layers from "@lucide/svelte/icons/layers";
+  import Maximize2 from "@lucide/svelte/icons/maximize-2";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Search from "@lucide/svelte/icons/search";
+  import X from "@lucide/svelte/icons/x";
+  import { onMount, tick } from "svelte";
+  import AddWordForm from "@/lib/components/AddWordForm.svelte";
+  import LookupCard from "./LookupCard.svelte";
+  import IconButton from "@/lib/components/IconButton.svelte";
+  import WordCard from "@/lib/components/WordCard.svelte";
+  import { Button } from "@/lib/components/ui/button";
+  import { Input } from "@/lib/components/ui/input";
+  import * as Tooltip from "@/lib/components/ui/tooltip";
+  import { readSelection, type Selected } from "@/lib/content/selection";
+  import { openPage, send } from "@/lib/messages";
+  import { settings, updateSettings, words } from "@/lib/stores";
+  import { srsIsDue } from "@/lib/srs";
+  import { bringToFront } from "@/lib/content/top-layer";
+  import { applyTheme } from "@/lib/theme";
+  import type { Word } from "@/lib/types";
+  import { matchesQuery } from "@/lib/words";
+  import { fmt, t } from "@/lib/i18n";
+  import { cn } from "@/lib/utils";
+
+  let { host, registerToast }: { host: HTMLElement; registerToast: (fn: (text: string, ok: boolean) => void) => void } = $props();
+
+  const FAB = 44;
+  const PANEL_W = 360; // gần bằng popup (380px)
+  const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+
+  // ---------- Theme ----------
+  let wrap = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (wrap) applyTheme(wrap, $settings);
+  });
+  onMount(() => {
+    const q = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => wrap && applyTheme(wrap, $settings);
+    q.addEventListener("change", onChange);
+    return () => q.removeEventListener("change", onChange);
+  });
+
+  const showButton = $derived($settings.showButton !== false);
+  const showFab = $derived($settings.showFab !== false);
+
+  // ---------- Thông báo ----------
+  let toast = $state<{ text: string; ok: boolean } | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout>;
+  function showToast(text: string, ok = true) {
+    toast = { text, ok };
+    bringToFront(host);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast = null), 2400);
+  }
+  onMount(() => registerToast(showToast));
+
+  async function save(data: Record<string, unknown>) {
+    const res = await send<{ ok: boolean; error?: string; duplicate?: boolean; entry?: Word }>({ type: "SAVE_WORD", data });
+    if (!res.ok || !res.entry) {
+      showToast(res.error || $t("common.saveFailed"), false);
+      return null;
+    }
+    showToast(
+      res.duplicate
+        ? $t("content.duplicate", { word: res.entry.word, count: res.entry.count })
+        : res.entry.meaning
+          ? $t("content.savedWithMeaning", { word: res.entry.word, meaning: res.entry.meaning })
+          : $t("content.saved", { word: res.entry.word })
+    );
+    return res;
+  }
+
+  // ---------- 1. Nút "+ Lưu từ" khi bôi đen ----------
+  let pending = $state<Selected | null>(null);
+  let selPos = $state({ left: 0, top: 0 });
+  const isInside = (e: Event) => e.composedPath().includes(host);
+
+  // ---------- Thẻ tra từ (LookupCard) ----------
+  // Bôi đen → nút "Tra | Lưu"; hoặc (cài đặt "Tự mở thẻ tra từ") mở thẻ ngay với từ / cụm ngắn ≤ 4 chữ.
+  let lookup = $state<Selected | null>(null);
+  const lookupAuto = $derived($settings.lookupAuto === true);
+  function openLookup(data: Selected | null = pending) {
+    if (!data) return;
+    pending = null;
+    open = false;
+    lookup = data;
+    bringToFront(host);
+  }
+
+  function onMouseUp(e: MouseEvent) {
+    if (isInside(e)) return;
+    setTimeout(() => {
+      if (!showButton) return;
+      const data = readSelection(host);
+      if (!data || (data.rect.width === 0 && data.rect.height === 0)) return (pending = null);
+      if (lookupAuto && data.word.split(" ").length <= 4 && data.word.length <= 40) return openLookup(data);
+      pending = data;
+      bringToFront(host);
+      selPos = {
+        left: Math.max(4, Math.min(data.rect.right, window.innerWidth - 150)),
+        top: Math.max(4, data.rect.bottom + 34 > window.innerHeight ? data.rect.top - 32 : data.rect.bottom + 6),
+      };
+    }, 10);
+  }
+
+  async function saveSelection() {
+    if (!pending) return;
+    const { rect: _rect, ...data } = pending;
+    pending = null;
+    await save(data);
+  }
+
+  // ---------- 2. Nút nổi + bảng mini ----------
+  let fabPos = $state({ right: 20, bottom: 20 });
+  $effect(() => {
+    const p = $settings.fabPos || { right: 20, bottom: 20 };
+    fabPos = { right: clamp(p.right, 4, window.innerWidth - FAB - 4), bottom: clamp(p.bottom, 4, window.innerHeight - FAB - 4) };
+  });
+
+  let fabEl = $state<HTMLButtonElement | null>(null);
+  let drag: { x: number; y: number; right: number; bottom: number; moved: boolean } | null = null;
+  let dragging = $state(false);
+
+  function pointerDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, right: fabPos.right, bottom: fabPos.bottom, moved: false };
+    fabEl?.setPointerCapture(e.pointerId);
+  }
+  function pointerMove(e: PointerEvent) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return; // di chuột quá 5px mới tính là kéo
+    if (!drag.moved) {
+      drag.moved = true;
+      dragging = true;
+      open = false;
+    }
+    fabPos = {
+      right: clamp(drag.right - dx, 4, window.innerWidth - FAB - 4),
+      bottom: clamp(drag.bottom - dy, 4, window.innerHeight - FAB - 4),
+    };
+  }
+  function pointerUp() {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    dragging = false;
+    if (moved) updateSettings({ fabPos: { ...fabPos } });
+    else open ? (open = false) : openPanel();
+  }
+
+  let open = $state(false);
+  let panelStyle = $state("");
+  let query = $state("");
+  let prefill: Selected | null = null; // chữ đang bôi đen lúc mở bảng, để gắn kèm câu ngữ cảnh
+  let form = $state<ReturnType<typeof AddWordForm> | null>(null);
+
+  function placePanel() {
+    if (!fabEl) return;
+    const r = fabEl.getBoundingClientRect();
+    const w = Math.min(PANEL_W, window.innerWidth - 16); // co lại trên cửa sổ hẹp
+    const left = clamp(r.right - w, 8, window.innerWidth - w - 8);
+    // Nút ở nửa dưới màn hình thì bảng mở lên trên, và ngược lại.
+    panelStyle =
+      r.top > window.innerHeight / 2
+        ? `width:${w}px;left:${left}px;bottom:${window.innerHeight - r.top + 8}px;height:${Math.min(520, r.top - 16)}px`
+        : `width:${w}px;left:${left}px;top:${r.bottom + 8}px;height:${Math.min(520, window.innerHeight - r.bottom - 16)}px`;
+  }
+
+  async function openPanel() {
+    pending = null;
+    const sel = readSelection(host);
+    bringToFront(host);
+    prefill = sel;
+    query = "";
+    placePanel();
+    open = true;
+    await tick();
+    form?.fill(sel?.word || ""); // có chữ bôi đen thì điền sẵn + dịch gợi ý
+  }
+
+  // Lưu từ trong bảng: gắn câu ngữ cảnh nếu đúng là chữ đang bôi đen, không thì gắn trang hiện tại.
+  function extra(word: string) {
+    const same = prefill && prefill.word.toLowerCase() === word.trim().toLowerCase();
+    return same ? { context: prefill!.context, url: prefill!.url, title: prefill!.title } : { url: location.href, title: document.title };
+  }
+
+  const shown = $derived(open ? $words.filter((w) => matchesQuery(w, query.trim().toLowerCase())).slice(0, 30) : []);
+  const due = $derived($words.filter((w) => w.meaning && srsIsDue(w)).length);
+
+  async function go(path: string) {
+    open = false;
+    const res = await openPage(path);
+    if (!res.ok) showToast(res.error || $t("content.openFailed"), false);
+  }
+
+  async function hideFab() {
+    await updateSettings({ showFab: false });
+    showToast($t("content.fabHidden"));
+  }
+
+  onMount(() => {
+    const onDown = (e: MouseEvent) => {
+      if (isInside(e)) return;
+      pending = null;
+      open = false;
+      lookup = null;
+    };
+    const onScroll = () => (pending = null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && ((pending = null), (lookup = null));
+    const onResize = () => open && placePanel();
+    document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  });
+</script>
+
+<div class="vs-root font-sans text-sm leading-normal text-foreground antialiased" bind:this={wrap}>
+  {#if wrap}
+    <!-- Tooltip của shadcn mặc định gắn vào <body> của trang (ngoài Shadow DOM → mất CSS); gắn vào đây. -->
+    <BitsConfig defaultPortalTo={wrap}>
+      <Tooltip.Provider delayDuration={300} skipDelayDuration={200}>
+        {#if pending && showButton}
+          <!-- mousedown preventDefault: giữ nguyên vùng bôi đen khi bấm nút -->
+          <!-- Nút đôi: Tra nghĩa (mở thẻ tra từ) | + Lưu từ -->
+          <div
+            class="pointer-events-auto fixed inline-flex items-stretch overflow-hidden rounded-full bg-primary text-xs font-medium text-primary-foreground shadow-md"
+            style="left:{selPos.left}px;top:{selPos.top}px"
+            role="group"
+          >
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1 transition hover:bg-brand-hover"
+              onmousedown={(e) => e.preventDefault()}
+              onclick={() => openLookup()}
+            >
+              <Search class="size-3.5" /> {$t("lookup.open")}
+            </button>
+            <span class="my-1 w-px bg-primary-foreground/30" aria-hidden="true"></span>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1 transition hover:bg-brand-hover"
+              onmousedown={(e) => e.preventDefault()}
+              onclick={saveSelection}
+            >
+              <Plus class="size-3.5" /> {$t("content.saveSelection")}
+            </button>
+          </div>
+        {/if}
+
+        {#if lookup}
+          {#key lookup}
+            <LookupCard sel={lookup} onclose={() => (lookup = null)} ontoast={(text, ok) => showToast(text, ok)} />
+          {/key}
+        {/if}
+
+        {#if showFab}
+          <button
+            bind:this={fabEl}
+            type="button"
+            class={cn(
+              "pointer-events-auto fixed flex size-11 cursor-grab touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:bg-brand-hover active:scale-95",
+              dragging && "scale-105 cursor-grabbing shadow-xl",
+              open && "ring-4 ring-primary/25"
+            )}
+            style="right:{fabPos.right}px;bottom:{fabPos.bottom}px"
+            title={$t("content.fabTitle")}
+            aria-label={$t("app.name")}
+            aria-expanded={open}
+            onmousedown={(e) => e.preventDefault()}
+            onpointerdown={pointerDown}
+            onpointermove={pointerMove}
+            onpointerup={pointerUp}
+            onpointercancel={() => ((drag = null), (dragging = false))}
+          >
+            <BookOpen class="size-5" />
+            {#if $words.length}
+              <span class="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[10px] font-bold text-white tabular-nums">
+                {$words.length > 99 ? "99+" : $words.length}
+              </span>
+            {/if}
+          </button>
+        {/if}
+
+        {#if open && showFab}
+          <!-- Bảng mini: cùng bố cục với tab "Từ vựng" của popup -->
+          <div
+            class="pointer-events-auto fixed flex flex-col overflow-hidden rounded-xl border bg-background shadow-2xl animate-in fade-in-0 zoom-in-95"
+            style={panelStyle}
+            role="dialog"
+            tabindex="-1"
+            aria-label={$t("app.name")}
+            onkeydown={(e) => {
+              if (e.key === "Escape") {
+                open = false;
+                fabEl?.focus();
+              }
+            }}
+          >
+            <header class="flex items-center gap-1.5 px-3 pt-3">
+              <BookOpen class="size-5 shrink-0 text-brand-text" />
+              <h1 class="min-w-0 truncate text-sm font-bold whitespace-nowrap">{$t("app.name")}</h1>
+              <!-- Không hiện số từ ở đây: nút nổi đã có huy hiệu số từ, bảng hẹp cần chỗ cho tên -->
+              <span class="flex-1"></span>
+              <Button size="xs" class="shrink-0 rounded-full px-2.5" onclick={() => go("review.html")}>
+                <Layers /> {$t("common.review")}{#if due}<span class="ml-0.5 rounded-full bg-white/25 px-1.5 text-[10px] leading-4 tabular-nums">{$fmt.num(due)}</span>{/if}
+              </Button>
+              <IconButton label={$t("common.openFull")} size="icon-xs" side="bottom" class="text-muted-foreground" onclick={() => go("vocab.html")}><Maximize2 /></IconButton>
+              <IconButton label={$t("common.closeEsc")} size="icon-xs" side="bottom" class="text-muted-foreground" onclick={() => (open = false)}><X /></IconButton>
+            </header>
+
+            <div class="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-3">
+              <AddWordForm bind:this={form} layout="compact" {extra} onresult={(text, ok) => showToast(text, ok)} />
+              <div class="relative">
+                <Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input type="search" bind:value={query} placeholder={$t("common.searchPlaceholder")} aria-label={$t("common.search")} class="h-8 pl-8 text-sm" />
+              </div>
+              <ul class="scroll-area -mx-1 flex min-h-0 flex-1 flex-col gap-1.5 px-1 pb-2">
+                {#each shown as w (w.id)}
+                  <WordCard {w} ontag={(t) => go(`vocab.html?tag=${encodeURIComponent(t)}`)} onerror={(m) => showToast(m, false)} />
+                {:else}
+                  <li class="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center text-sm text-muted-foreground">
+                    <BookOpen class="size-8 opacity-40" />
+                    {#if $words.length}
+                      {$t("common.notFound")}
+                    {:else}
+                      <span><b class="text-foreground">{$t("common.emptyTitle")}</b><br />{$t("content.emptyHint")}</span>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            </div>
+
+            <footer class="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+              <Button variant="ghost" size="xs" class="-ml-2 text-muted-foreground" onclick={hideFab}><EyeOff /> {$t("content.hideFab")}</Button>
+              <Button variant="link" size="xs" class="h-auto px-0 text-brand-text" onclick={() => go("vocab.html")}>
+                {$t("common.openFull")} <ExternalLink />
+              </Button>
+            </footer>
+          </div>
+        {/if}
+
+        {#if toast}
+          <!-- Cùng kiểu thông báo (Sonner) của trang sổ -->
+          <div
+            class="pointer-events-auto fixed bottom-6 left-1/2 flex max-w-[min(420px,calc(100vw-32px))] -translate-x-1/2 items-center gap-2 rounded-lg border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
+            role="status"
+          >
+            {#if toast.ok}<CircleCheck class="size-4 shrink-0 text-success" />{:else}<CircleAlert class="size-4 shrink-0 text-destructive" />{/if}
+            <span>{toast.text}</span>
+          </div>
+        {/if}
+      </Tooltip.Provider>
+    </BitsConfig>
+  {/if}
+</div>

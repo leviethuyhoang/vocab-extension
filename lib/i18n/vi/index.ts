@@ -1,0 +1,10 @@
+// Tiếng Việt (bản gốc): gộp từ điển của từng khu vực.
+import background from "./background";
+import common from "./common";
+import content from "./content";
+import guide from "./guide";
+import review from "./review";
+import settings from "./settings";
+import vocab from "./vocab";
+
+export default { ...common, ...settings, ...content, ...vocab, ...review, ...guide, ...background };

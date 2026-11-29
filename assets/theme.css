@@ -1,0 +1,296 @@
+/* Thiết kế dùng chung cho MỌI giao diện của extension: popup, sổ, ôn tập (app.css)
+   và bảng nổi trên trang web (content.css). Sửa màu/bo góc ở đây là mọi nơi đổi theo. */
+
+/*
+  Bảng màu của shadcn-svelte, nối với theme của extension (lib/theme.ts):
+  - theme.ts gắn class "dark" (chế độ Tối) hoặc data-theme="sepia" (chế độ Giấy) lên <html>,
+  - và đặt màu nhấn người dùng chọn vào --brand, --brand-hover, --brand-foreground, --brand-text.
+  Màu "primary" của shadcn (nút chính, viền focus…) lấy theo --brand, nên đổi màu nhấn là
+  mọi component đổi theo.
+*/
+@custom-variant dark (&:is(.dark *));
+
+:root,
+.vs-root {
+	--brand: #2563eb;
+	--brand-hover: #1d4ed8;
+	--brand-foreground: #ffffff;
+	--brand-text: #2563eb;
+
+	/* Màu nền 3 chế độ phải KHỚP với public/theme-init.js (tô nền trước khi CSS kịp tải). */
+	--background: #f9fafd;
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: var(--brand);
+	--primary-foreground: var(--brand-foreground);
+	--secondary: oklch(0.955 0.006 264);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.955 0.006 264); /* khác hẳn nền trang (#f9fafd) để khung tab, chip… nổi lên */
+	--muted-foreground: oklch(0.556 0 0);
+	--accent: oklch(0.95 0.006 264);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--border: oklch(0.9 0.005 264);
+	--input: oklch(0.86 0.006 264); /* viền ô nhập đậm hơn viền thường */
+	--ring: var(--brand);
+	--radius: 10px; /* px thay vì rem: bảng nổi trên trang web không bị cỡ chữ gốc của trang làm to/nhỏ */
+
+	/* Riêng của sổ từ vựng */
+	--brand-soft: color-mix(in srgb, var(--brand) 12%, var(--card));
+	--mark: #fde68a; /* tô sáng từ trong câu ngữ cảnh */
+	--success: #16a34a;
+	--warning: #ea580c;
+	--tag-bg: 85% 93%; /* độ bão hoà + độ sáng nền chip tag (sắc độ theo từng tag) */
+	--tag-fg: 60% 28%;
+	--tag-ring: 60% 40%;
+}
+
+.dark {
+	--background: #0b0d12;
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.21 0.01 264);
+	--card-foreground: oklch(0.985 0 0);
+	--popover: oklch(0.21 0.01 264);
+	--popover-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.27 0.01 264);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.27 0.01 264);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.27 0.01 264);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--border: oklch(1 0 0 / 12%);
+	--input: oklch(1 0 0 / 20%);
+
+	--brand-soft: color-mix(in srgb, var(--brand) 28%, var(--card));
+	--mark: #854d0e;
+	--success: #22c55e;
+	--warning: #fb923c;
+	--tag-bg: 35% 24%;
+	--tag-fg: 80% 85%;
+	--tag-ring: 70% 70%;
+}
+
+/* Giấy: nền ngà ấm, chữ nâu sẫm, ít chói khi đọc lâu. */
+[data-theme="sepia"] {
+	--background: #efe6d2;
+	--foreground: #3b2f20;
+	--card: #fbf6ea;
+	--card-foreground: #3b2f20;
+	--popover: #fbf6ea;
+	--popover-foreground: #3b2f20;
+	--secondary: #e6d7b8;
+	--secondary-foreground: #3b2f20;
+	--muted: #e6d7b8; /* đậm hơn nền giấy (#efe6d2), trước đây gần như trùng màu */
+	--muted-foreground: #7d6b52;
+	--accent: #e6d7b8;
+	--accent-foreground: #3b2f20;
+	--border: #d8c4a0;
+	--input: #c6ae85;
+
+	--brand-soft: color-mix(in srgb, var(--brand) 16%, var(--card));
+	--mark: #f3d27a;
+	--tag-bg: 45% 88%;
+	--tag-fg: 50% 26%;
+	--tag-ring: 60% 38%;
+}
+
+/* Bạc hà: nền xanh lá rất nhạt, mát mắt. */
+[data-theme="mint"] {
+	--background: #eaf4ee;
+	--foreground: #12261c;
+	--card: #fbfefc;
+	--card-foreground: #12261c;
+	--popover: #fbfefc;
+	--popover-foreground: #12261c;
+	--secondary: #d6e9dd;
+	--secondary-foreground: #12261c;
+	--muted: #d6e9dd;
+	--muted-foreground: #55705f;
+	--accent: #d6e9dd;
+	--accent-foreground: #12261c;
+	--border: #c2d9ca;
+	--input: #a3c4af;
+
+	--brand-soft: color-mix(in srgb, var(--brand) 14%, var(--card));
+	--tag-bg: 70% 90%;
+	--tag-fg: 55% 26%;
+	--tag-ring: 55% 40%;
+}
+
+/* Các chế độ nền tối dưới đây đều có class "dark" (lib/theme.ts), nên kế thừa khối .dark ở trên
+   (màu lỗi, màu tag, các lớp dark: của Tailwind) và chỉ đổi tông nền / chữ / viền. */
+
+/* Xanh đêm: tối ngả xanh navy. */
+[data-theme="midnight"] {
+	--background: #0a1222;
+	--foreground: #e4ebf5;
+	--card: #121d33;
+	--card-foreground: #e4ebf5;
+	--popover: #121d33;
+	--popover-foreground: #e4ebf5;
+	--secondary: #1b2945;
+	--secondary-foreground: #e4ebf5;
+	--muted: #1b2945;
+	--muted-foreground: #93a4c0;
+	--accent: #1b2945;
+	--accent-foreground: #e4ebf5;
+	--border: rgb(148 172 214 / 16%);
+	--input: rgb(148 172 214 / 26%);
+}
+
+/* Cà phê: tối ngả nâu ấm, dịu mắt khi học buổi tối. */
+[data-theme="mocha"] {
+	--background: #17120f;
+	--foreground: #f0e5d8;
+	--card: #241c17;
+	--card-foreground: #f0e5d8;
+	--popover: #241c17;
+	--popover-foreground: #f0e5d8;
+	--secondary: #31261f;
+	--secondary-foreground: #f0e5d8;
+	--muted: #31261f;
+	--muted-foreground: #b5a391;
+	--accent: #31261f;
+	--accent-foreground: #f0e5d8;
+	--border: rgb(232 200 168 / 14%);
+	--input: rgb(232 200 168 / 24%);
+	--mark: #7c4a12;
+}
+
+@theme inline {
+	/* Font hệ thống (San Francisco trên Mac, Segoe UI trên Windows…): không phải tải font,
+	   nên chữ không bị nháy đổi font mỗi lần mở trang. */
+	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-destructive: var(--destructive);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-accent: var(--accent);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-muted: var(--muted);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-secondary: var(--secondary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary: var(--primary);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-popover: var(--popover);
+	--color-card-foreground: var(--card-foreground);
+	--color-card: var(--card);
+	--color-foreground: var(--foreground);
+	--color-background: var(--background);
+	/* Lớp Tailwind riêng: bg-brand, text-brand-text, bg-brand-soft, bg-mark, text-success… */
+	--color-brand: var(--brand);
+	--color-brand-hover: var(--brand-hover);
+	--color-brand-foreground: var(--brand-foreground);
+	--color-brand-text: var(--brand-text);
+	--color-brand-soft: var(--brand-soft);
+	--color-mark: var(--mark);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+
+	/* ---------- Phản hồi tương tác chung ----------
+	   Tailwind v4 để nút dùng con trỏ mũi tên; ở đây mọi thứ bấm được đều hiện bàn tay. */
+	:where(
+			button:not(:disabled),
+			a[href],
+			summary,
+			select:not(:disabled),
+			input[type="checkbox"]:not(:disabled),
+			input[type="radio"]:not(:disabled),
+			input[type="color"],
+			label:has(> input[type="checkbox"], > input[type="radio"], > button[role="switch"]),
+			[role="button"]:not([aria-disabled="true"]),
+			[role="radio"],
+			[role="switch"],
+			[role="checkbox"],
+			[role="option"],
+			[role="menuitem"],
+			[role="tab"]
+		) {
+		cursor: pointer;
+	}
+	:where(:disabled, [aria-disabled="true"]) {
+		cursor: not-allowed;
+	}
+	/* Viền focus khi dùng bàn phím (Tab) cho các phần tử tự làm; component shadcn có kiểu riêng. */
+	:where(button, a[href], [role="button"], [role="radio"], [tabindex]:not([tabindex="-1"])):focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+	/* Chuyển màu mượt khi rê chuột / nhấn. */
+	:where(button, a[href], [role="button"]) {
+		transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+		transition-duration: 150ms;
+		transition-timing-function: ease;
+	}
+	/* Thanh cuộn mảnh, nền trong suốt, màu theo theme (thay thanh cuộn xám-trắng mặc định
+	   lệch tông ở chế độ Tối / Giấy…). Rê chuột vào vùng cuộn thì thanh đậm hơn. */
+	:where(*) {
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+	}
+	:where(*:hover) {
+		scrollbar-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent) transparent;
+	}
+	body {
+		@apply bg-background text-foreground antialiased;
+	}
+	html {
+		@apply font-sans;
+	}
+}
+
+/* Chip tag: mỗi tag một màu, sắc độ --h do tagHue() tính (lib/words.ts). */
+@utility tag-chip {
+	background: hsl(var(--h, 220) var(--tag-bg));
+	color: hsl(var(--h, 220) var(--tag-fg));
+}
+@utility tag-chip-active {
+	box-shadow: 0 0 0 1.5px hsl(var(--h, 220) var(--tag-ring));
+}
+
+/* Vùng cuộn dùng chung (danh sách, bảng, hộp thoại, bảng nổi…): thanh cuộn kiểu chung (base layer),
+   chừa sẵn chỗ cho thanh cuộn để nội dung không xô lệch khi thanh xuất hiện,
+   cuộn tới cuối thì không kéo theo trang phía sau. */
+@utility scroll-area {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+}
+
+/* Phím trong chữ hướng dẫn: Alt, Shift, Space… */
+@utility kbd {
+	display: inline-block;
+	padding: 0 5px;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	font: 11px ui-monospace, monospace;
+	background: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}

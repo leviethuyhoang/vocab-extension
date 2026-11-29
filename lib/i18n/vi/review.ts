@@ -1,0 +1,53 @@
+// Trang ôn tập flashcard (entrypoints/review).
+// {count}: số đã định dạng theo ngôn ngữ; n: số thô để chọn số ít/số nhiều (tiếng Anh).
+export default {
+  "review.title": "Ôn tập flashcard",
+  "review.subtitle": "Lặp lại ngắt quãng: từ nhớ tốt thì lâu mới hỏi lại, từ hay quên thì hỏi lại sớm.",
+  "review.backToNotebook": "Về sổ từ vựng",
+
+  "review.setupTitle": "Chọn từ để ôn",
+  "review.sourceAria": "Ôn từ nào?",
+  "review.sourceDue": "Cần ôn hôm nay",
+  "review.sourceDueHint": "Từ mới và từ đã đến hạn ôn lại.",
+  "review.sourceAll": "Tất cả",
+  "review.sourceAllHint": "Không quan tâm lịch ôn.",
+  "review.sourceTags": "Theo tag",
+  "review.sourceTagsHint": "Chọn một hay nhiều tag bên dưới.",
+  "review.noTags": "Chưa có tag nào.",
+  "review.sourceSelection": "Các từ đã chọn trong sổ",
+
+  "review.limit": "Số thẻ",
+  "review.limitN": "{n} thẻ",
+  "review.limitAll": "Tất cả",
+  "review.direction": "Chiều ôn",
+  "review.dirWord": "Từ → Nghĩa",
+  "review.dirMeaning": "Nghĩa → Từ",
+  "review.dirMixed": "Trộn lẫn",
+  "review.autoSpeak": "Tự đọc từ khi hiện ra",
+
+  "review.allDueDone": "Hôm nay bạn đã ôn hết các từ đến hạn. Chọn “Tất cả” nếu muốn ôn thêm.",
+  "review.missingMeaning": "{count} từ chưa có nghĩa nên không được đưa vào thẻ.",
+  "review.start": "Bắt đầu ôn {count} thẻ",
+  "review.nothingToReview": "Không có thẻ nào để ôn",
+
+  "review.stop": "Dừng",
+  "review.cardBack": "Mặt sau của thẻ",
+  "review.cardFront": "Thẻ ôn tập, bấm để lật",
+  "review.askMeaning": "Từ này nghĩa là gì?",
+  "review.askWord": "Từ tiếng Anh nào có nghĩa này?",
+  "review.flipHintBefore": "Bấm vào thẻ hoặc nhấn",
+  "review.flipHintAfter": "để lật",
+  "review.shortcut": "Phím tắt: {key}",
+  "review.saveFailed": "Không lưu được kết quả thẻ này",
+
+  "review.doneGreat": "Tuyệt vời!",
+  "review.doneGood": "Làm tốt lắm!",
+  "review.doneKeepGoing": "Cố lên, ôn thêm chút nữa nhé!",
+  "review.statReviewed": "thẻ đã ôn",
+  "review.statRemembered": "nhớ",
+  "review.statForgot": "quên",
+  "review.statRate": "tỷ lệ nhớ",
+  "review.forgotTitle": "Các từ bạn đã quên",
+  "review.retryForgot": "Ôn lại {count} từ quên",
+  "review.newSession": "Lượt ôn mới",
+};

@@ -1,0 +1,137 @@
+// Kiểu dữ liệu dùng chung. Giữ nguyên cấu trúc của bản extension cũ (chrome.storage.local),
+// nên sổ từ vựng cũ sao lưu JSON rồi nhập vào bản mới là dùng được ngay.
+
+export type Accent = "us" | "uk";
+export type Rating = "again" | "hard" | "good" | "easy";
+export type ThemeMode = "auto" | ResolvedTheme;
+/** Chế độ thực tế sau khi quy đổi "auto". Bảng màu từng chế độ: assets/theme.css. */
+export type ResolvedTheme = "light" | "dark" | "sepia" | "mint" | "midnight" | "mocha";
+
+/** Một cách đọc lấy từ từ điển: file ghi âm + phiên âm IPA. */
+export interface DictVoice {
+  audio: string;
+  text: string;
+}
+
+/** Kết quả tra Free Dictionary API, lưu kèm từng từ để không phải tra lại. */
+export interface Dict {
+  found: boolean;
+  phonetic?: string;
+  checkedAt: number;
+  us?: DictVoice;
+  uk?: DictVoice;
+  au?: DictVoice;
+  other?: DictVoice;
+}
+
+/** Một nghĩa theo từ loại (thẻ tra từ khi bôi đen): danh từ / động từ… + các định nghĩa, ví dụ, từ đồng nghĩa. */
+export interface Sense {
+  pos: string;
+  definitions: { definition: string; example?: string }[];
+  synonyms: string[];
+}
+
+/** Lịch ôn tập ngắt quãng của một từ (xem lib/srs.ts). */
+export interface Review {
+  box: number;
+  due: number;
+  last: number;
+  reps: number;
+  lapses: number;
+}
+
+/** Một ảnh tìm được (ảnh đang dùng + các ảnh dự phòng cho nút "Ảnh khác"). */
+export interface ImageCandidate {
+  src: string;
+  source: "wikipedia" | "openverse" | "upload" | "link";
+  /** Ghi công: tác giả · giấy phép (bắt buộc với ảnh Creative Commons). */
+  credit: string;
+  /** Trang gốc của ảnh. */
+  page: string;
+}
+
+/** Ảnh minh hoạ của một từ. File ảnh nằm trong IndexedDB (lib/background/images.ts), ở đây chỉ là thông tin. */
+export interface WordImage {
+  /** ok: có ảnh · none: không tìm thấy (thử lại sau) · removed: người dùng bỏ ảnh (không tự thêm lại) */
+  status: "ok" | "none" | "removed";
+  checkedAt: number;
+  index?: number;
+  candidates?: ImageCandidate[];
+  /** Đổi mỗi lần thay ảnh, để giao diện tải lại ảnh mới. */
+  v?: number;
+  /** Đã tìm theo cách mới cho từ tiếng khác (Wikipedia đúng ngôn ngữ + từ dịch sang tiếng Anh). */
+  ml?: boolean;
+}
+
+export interface Word {
+  id: string;
+  word: string;
+  meaning: string;
+  /** true = nghĩa do máy dịch, nên kiểm tra lại */
+  meaningAuto?: boolean;
+  /** Ngôn ngữ của từ (vd. "ja", "fr"), do dịch vụ dịch nhận ra. Không có = tiếng Anh. */
+  lang?: string;
+  context: string;
+  url: string;
+  title: string;
+  tags: string[];
+  count: number;
+  createdAt: number;
+  updatedAt: number;
+  dict?: Dict;
+  review?: Review;
+  image?: WordImage;
+}
+
+export interface Settings {
+  showButton?: boolean;
+  showFab?: boolean;
+  fabPos?: { right: number; bottom: number } | null;
+  autoTranslate?: boolean;
+  speechRate?: number;
+  accent?: Accent;
+  theme?: ThemeMode;
+  /** Ngôn ngữ giao diện: "auto" (theo trình duyệt), "vi", "en". Xem lib/i18n. */
+  language?: "auto" | "vi" | "en";
+  /** Ngôn ngữ đích khi tự dịch nghĩa (mã MyMemory, vd. "vi", "ja"). Xem lib/translate-langs.ts. */
+  translateTo?: string;
+  /** Dịch vụ dịch tự động: "mymemory" (miễn phí, mặc định) hoặc "google" (Google Cloud Translation, cần API key). */
+  translateProvider?: "mymemory" | "google";
+  /** API key Google Cloud Translation của chính người dùng. Chỉ lưu trên máy (chrome.storage.local), không xuất ra file sao lưu. */
+  googleApiKey?: string;
+  /**
+   * Giọng đọc:
+   *  - "default": file ghi âm từ điển (người thật) → không có thì giọng máy của Chrome
+   *  - "dictionary-google": file ghi âm từ điển → không có thì giọng Google (tự nhiên, cần API key)
+   *  - "google": luôn dùng giọng Google
+   */
+  speechEngine?: "default" | "dictionary-google" | "google";
+  /** Bôi đen một từ / cụm ngắn thì mở luôn thẻ tra từ (thay vì hiện nút "Tra | Lưu"). Mặc định tắt. */
+  lookupAuto?: boolean;
+  /** Thẻ tra từ hiện định nghĩa tiếng Anh ("en") hay bản dịch sang ngôn ngữ đích ("target"). */
+  lookupLang?: "en" | "target";
+  /** Tự thêm ảnh minh hoạ (Wikipedia / Openverse) khi lưu từ. Mặc định bật. */
+  autoImage?: boolean;
+  accentColor?: string;
+  customAccent?: string;
+}
+
+/** Dữ liệu khi lưu một từ (từ trang web, popup hoặc sổ đầy đủ). */
+export interface SaveData {
+  word: string;
+  meaning?: string;
+  meaningAuto?: boolean;
+  /** Ngôn ngữ của từ nếu đã biết (vd. thẻ tra từ đã dịch và nhận ra). */
+  lang?: string;
+  context?: string;
+  url?: string;
+  title?: string;
+  tags?: string | string[];
+}
+
+/** Phản hồi chung của background. */
+export interface Result {
+  ok: boolean;
+  error?: string;
+  [key: string]: unknown;
+}

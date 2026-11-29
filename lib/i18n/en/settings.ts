@@ -3,6 +3,7 @@ import type vi from "../vi/settings";
 
 export default {
   "settings.title": "Settings",
+  "settings.subtitle": "Appearance, voice, recording, translation and Google Cloud. Changes are saved instantly.",
   "settings.sectionAppearance": "Appearance",
   "settings.sectionLanguage": "Language",
   "settings.sectionSpeech": "Voice",

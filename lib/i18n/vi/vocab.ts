@@ -1,5 +1,8 @@
 // Trang sổ từ vựng đầy đủ (entrypoints/vocab), dòng trong bảng, bộ lọc, hộp xác nhận xoá.
 export default {
+  "vocab.nav": "Điều hướng",
+  "vocab.navWords": "Từ vựng",
+  "vocab.data": "Dữ liệu",
   "vocab.subtitle": "Tất cả từ bạn đã lưu khi đọc web",
   "vocab.reviewDue": "Ôn tập ({count})",
   "vocab.exportCsv": "Xuất CSV",

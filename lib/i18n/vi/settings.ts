@@ -1,6 +1,7 @@
 // Phần Cài đặt (popup + hộp Cài đặt của sổ) và các thông báo liên quan.
 export default {
   "settings.title": "Cài đặt",
+  "settings.subtitle": "Giao diện, giọng đọc, ghi âm, dịch nghĩa và Google Cloud. Thay đổi được lưu ngay.",
   "settings.sectionAppearance": "Giao diện",
   "settings.sectionLanguage": "Ngôn ngữ",
   "settings.sectionSpeech": "Giọng đọc",

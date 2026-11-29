@@ -2,7 +2,10 @@
   // Trang sổ từ vựng đầy đủ: thống kê, thêm từ, lọc (tìm / ngày / nghĩa / tag), bảng có khung cuộn,
   // thao tác hàng loạt, cài đặt, xuất/nhập, xoá có xác nhận + hoàn tác.
   import BookOpen from "@lucide/svelte/icons/book-open";
+  import BookMarked from "@lucide/svelte/icons/book-marked";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Database from "@lucide/svelte/icons/database";
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
   import Eraser from "@lucide/svelte/icons/eraser";
@@ -21,7 +24,8 @@
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { toast } from "svelte-sonner";
-  import { Button } from "@/lib/components/ui/button";
+  import { Button, buttonVariants } from "@/lib/components/ui/button";
+  import * as Popover from "@/lib/components/ui/popover";
   import * as Card from "@/lib/components/ui/card";
   import { Checkbox } from "@/lib/components/ui/checkbox";
   import * as Dialog from "@/lib/components/ui/dialog";
@@ -66,11 +70,29 @@
   let limit = $state(PAGE_SIZE);
   const tagListId = "vocab-tag-options";
 
-  // Mở từ popup với ?tag=… thì lọc sẵn theo tag; vocab.html#settings thì mở sẵn hộp Cài đặt.
+  // Mở từ popup với ?tag=… thì lọc sẵn theo tag.
   const params = new URLSearchParams(location.search);
   if (params.get("tag")) f.tags.add(params.get("tag")!.toLowerCase());
-  let settingsOpen = $state(location.hash.startsWith("#settings")); // #settings-google: mở và đưa tới ô API key
+
+  // ---------- Header: "Từ vựng" | "Cài đặt" (Ôn tập là trang riêng) ----------
+  // vocab.html#settings mở thẳng Cài đặt (#settings-google: đưa con trỏ tới ô API key, xem SettingsPanel).
+  // Nút Back của trình duyệt quay lại mục trước.
+  type View = "words" | "settings";
+  const viewFromHash = (): View => (location.hash.startsWith("#settings") ? "settings" : "words");
+  let view = $state<View>(viewFromHash());
+  function setView(v: View) {
+    if (v === view) return;
+    view = v;
+    history.pushState(null, "", v === "settings" ? "#settings" : location.pathname + location.search);
+    window.scrollTo({ top: 0 });
+  }
+  onMount(() => {
+    const onPop = () => (view = viewFromHash());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  });
   let settingsStatus = $state({ text: "", error: false });
+  let dataOpen = $state(false); // menu "Dữ liệu" trên header
 
   // Tìm kiếm: chờ ngừng gõ 150ms mới lọc (gõ nhanh "resilient" chỉ lọc 1 lần).
   let searchText = $state(f.q);
@@ -330,29 +352,104 @@
 <ConfirmHost />
 <datalist id={tagListId}>{#each tags as { tag } (tag)}<option value={tag}></option>{/each}</datalist>
 
+{#snippet navItem(v: View, label: string, icon: typeof Settings)}
+  {@const Icon = icon}
+  <button
+    type="button"
+    class={cn(
+      "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition",
+      view === v ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+    )}
+    aria-current={view === v ? "page" : undefined}
+    aria-label={label}
+    title={label}
+    onclick={() => setView(v)}
+  >
+    <Icon class="size-4" /> <span class="hidden sm:inline">{label}</span>
+  </button>
+{/snippet}
+
+{#snippet dataItem(label: string, icon: typeof Settings, onclick: () => void, danger = false, disabled = false)}
+  {@const Icon = icon}
+  <button
+    type="button"
+    class={cn(
+      "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition hover:bg-muted disabled:pointer-events-none disabled:opacity-50",
+      danger && "text-destructive"
+    )}
+    {disabled}
+    onclick={() => {
+      dataOpen = false;
+      onclick();
+    }}
+  >
+    <Icon class="size-4" /> {label}
+  </button>
+{/snippet}
+
 {#if $loaded}
-<div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 pb-28 sm:px-6">
-  <!-- Đầu trang -->
-  <header class="flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <BookOpen class="size-9 text-brand-text" />
-      <div>
-        <h1 class="text-2xl font-bold">{$t("app.name")}</h1>
-        <p class="text-sm text-muted-foreground">{$t("vocab.subtitle")}</p>
-      </div>
-    </div>
-    <div class="flex flex-wrap gap-2">
-      <Button href="review.html"><Layers /> {due ? $t("vocab.reviewDue", num(due)) : $t("common.review")}</Button>
-      <Button variant="outline" onclick={() => (settingsOpen = true)}><Settings /> {$t("settings.title")}</Button>
-      <Button variant="outline" onclick={() => exportCsv(list)}><Download /> {$t("vocab.exportCsv")}</Button>
-      <Button variant="outline" onclick={() => exportJson($words)}><Save /> {$t("vocab.backupJson")}</Button>
-      <Button variant="outline" onclick={() => fileInput?.click()}><Upload /> {$t("vocab.importJson")}</Button>
-      <input bind:this={fileInput} type="file" accept=".json,application/json" class="hidden" onchange={importFile} />
-      <Button variant="outline" class="text-destructive hover:text-destructive" disabled={!$words.length} onclick={deleteAll}>
-        <Trash2 /> {$t("vocab.deleteAll")}
-      </Button>
-    </div>
-  </header>
+<!-- Header cố định: tên sổ, điều hướng (Từ vựng / Ôn tập / Cài đặt), menu Dữ liệu -->
+<header class="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+  <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
+    <button type="button" class="mr-2 flex shrink-0 items-center gap-2" onclick={() => setView("words")}>
+      <BookOpen class="size-6 text-brand-text" />
+      <span class="hidden text-base font-bold whitespace-nowrap md:inline">{$t("app.name")}</span>
+    </button>
+    <nav class="flex items-center gap-1" aria-label={$t("vocab.nav")}>
+      {@render navItem("words", $t("vocab.navWords"), BookMarked)}
+      <a
+        href="review.html"
+        aria-label={$t("common.review")}
+        title={$t("common.review")}
+        class="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+      >
+        <Layers class="size-4" /> <span class="hidden sm:inline">{$t("common.review")}</span>
+        {#if due}<span class="rounded-full bg-primary px-1.5 text-[11px] leading-5 font-semibold text-primary-foreground tabular-nums">{$fmt.num(due)}</span>{/if}
+      </a>
+      {@render navItem("settings", $t("settings.title"), Settings)}
+    </nav>
+    <span class="flex-1"></span>
+    <!-- Dữ liệu: xuất / sao lưu / nhập / xoá tất cả -->
+    <Popover.Root bind:open={dataOpen}>
+      <Popover.Trigger class={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")} aria-label={$t("vocab.data")} title={$t("vocab.data")}>
+        <Database class="size-4" /> <span class="hidden sm:inline">{$t("vocab.data")}</span> <ChevronDown class="size-3.5 opacity-60" />
+      </Popover.Trigger>
+      <Popover.Content align="end" class="w-56 gap-0 p-1">
+        {@render dataItem($t("vocab.exportCsv"), Download, () => exportCsv(list))}
+        {@render dataItem($t("vocab.backupJson"), Save, () => exportJson($words))}
+        {@render dataItem($t("vocab.importJson"), Upload, () => fileInput?.click())}
+        <div class="my-1 h-px bg-border"></div>
+        {@render dataItem($t("vocab.deleteAll"), Trash2, deleteAll, true, !$words.length)}
+      </Popover.Content>
+    </Popover.Root>
+    <input bind:this={fileInput} type="file" accept=".json,application/json" class="hidden" onchange={importFile} />
+  </div>
+</header>
+
+{#if view === "settings"}
+<!-- Cài đặt: một mục của trang (trước đây là hộp thoại) -->
+<main class="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-6 pb-16 sm:px-6">
+  <div>
+    <h1 class="flex items-center gap-2 text-2xl font-bold"><Settings class="size-6" /> {$t("settings.title")}</h1>
+    <p class="text-sm text-muted-foreground">{$t("settings.subtitle")}</p>
+  </div>
+  <div class="rounded-xl border bg-card px-6 shadow-xs">
+    <SettingsPanel
+      variant="page"
+      sampleWord={() => list[0] || $words[0]}
+      onstatus={(text, error = false) => (settingsStatus = { text, error })}
+    />
+  </div>
+  {#if settingsStatus.text}
+    <p class={cn("text-sm", settingsStatus.error ? "text-destructive" : "text-muted-foreground")} role="status">{settingsStatus.text}</p>
+  {/if}
+</main>
+{:else}
+<main class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 pb-28 sm:px-6">
+  <div>
+    <h1 class="text-2xl font-bold">{$t("vocab.navWords")}</h1>
+    <p class="text-sm text-muted-foreground">{$t("vocab.subtitle")}</p>
+  </div>
 
   <!-- Thống kê (bấm để lọc nhanh) -->
   <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label={$t("vocab.stats")}>
@@ -544,9 +641,8 @@
       {/if}
     </Card.Content>
   </Card.Root>
-
-</div>
-
+</main>
+{/if}
 {/if}
 
 <!-- Thanh thao tác hàng loạt (nổi ở đáy khi đang chọn từ) -->
@@ -575,26 +671,6 @@
     {/if}
   </div>
 {/if}
-
-<!-- Hộp Cài đặt -->
-<Dialog.Root bind:open={settingsOpen}>
-  <!-- Tiêu đề đứng yên, chỉ phần nội dung cuộn (thanh cuộn nằm trong hộp, không đè lên góc bo). -->
-  <Dialog.Content class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-    <Dialog.Header class="border-b px-6 pt-6 pb-4">
-      <Dialog.Title class="flex items-center gap-2"><Settings class="size-5" /> {$t("settings.title")}</Dialog.Title>
-    </Dialog.Header>
-    <div class="scroll-area min-h-0 px-6 pb-4">
-    <SettingsPanel
-      variant="page"
-      sampleWord={() => list[0] || $words[0]}
-      onstatus={(text, error = false) => (settingsStatus = { text, error })}
-    />
-    {#if settingsStatus.text}
-      <p class={cn("text-sm", settingsStatus.error ? "text-destructive" : "text-muted-foreground")}>{settingsStatus.text}</p>
-    {/if}
-    </div>
-  </Dialog.Content>
-</Dialog.Root>
 
 <!-- Đổi tên tag -->
 <Dialog.Root bind:open={renameOpen}>

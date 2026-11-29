@@ -2,6 +2,9 @@ import type { Dict } from "../dict";
 import type vi from "../vi/vocab";
 
 export default {
+  "vocab.nav": "Navigation",
+  "vocab.navWords": "Words",
+  "vocab.data": "Data",
   "vocab.subtitle": "Every word you've saved while browsing",
   "vocab.reviewDue": "Review ({count})",
   "vocab.exportCsv": "Export CSV",

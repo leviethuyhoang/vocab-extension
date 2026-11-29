@@ -3,7 +3,6 @@
 export default {
   "guide.pageTitle": "Hướng dẫn lấy API key",
   "guide.subtitle": "Chọn dịch vụ dịch rồi làm theo từng bước. Không cần biết lập trình.",
-  "guide.back": "Về sổ từ vựng",
   "guide.providers": "Dịch vụ dịch",
   "guide.inUse": "Đang dùng",
   "guide.soon": "Sắp có",

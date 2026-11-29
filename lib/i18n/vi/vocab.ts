@@ -4,7 +4,6 @@ export default {
   "vocab.navWords": "Từ vựng",
   "vocab.data": "Dữ liệu",
   "vocab.subtitle": "Tất cả từ bạn đã lưu khi đọc web",
-  "vocab.reviewDue": "Ôn tập ({count})",
   "vocab.exportCsv": "Xuất CSV",
   "vocab.backupJson": "Sao lưu JSON",
   "vocab.importJson": "Nhập JSON",

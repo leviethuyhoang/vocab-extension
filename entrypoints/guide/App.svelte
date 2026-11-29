@@ -3,9 +3,9 @@
   // Bên trái: danh sách dịch vụ (lib/translate-providers.ts). Bên phải: tổng quan + các bước
   // (lib/guides/*) có đánh dấu "đã xong" (nhớ trong localStorage) + ô dán key ở bước cuối + lỗi thường gặp.
   // Địa chỉ: guide.html#google (mở thẳng hướng dẫn Google).
+  import AppHeader from "@/lib/components/AppHeader.svelte";
   import GoogleCheckList from "@/lib/components/GoogleCheckList.svelte";
   import { GOOGLE_APIS, type GoogleCheck } from "@/lib/google-check";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Clock from "@lucide/svelte/icons/clock";
@@ -157,6 +157,7 @@
   </div>
 {/snippet}
 
+{#if $loaded}<AppHeader current="guide" />{/if}
 <div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
   {#if $loaded}
     <!-- Đầu trang -->
@@ -166,9 +167,6 @@
         <h1 class="text-xl font-bold">{$t("guide.pageTitle")}</h1>
         <p class="text-sm text-muted-foreground">{$t("guide.subtitle")}</p>
       </div>
-      <Button variant="outline" size="sm" onclick={() => (location.href = chrome.runtime.getURL("vocab.html#settings"))}>
-        <ArrowLeft /> {$t("guide.back")}
-      </Button>
     </header>
 
     <div class="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">

@@ -13,8 +13,7 @@ entrypoints/
   floating-ui.ts         Bảng nổi đầy đủ — chỉ được import() khi người dùng bấm lần đầu
   offscreen/             Trang ẩn phát âm thanh (service worker không có <audio>)
   popup/                 Popup khi bấm icon extension
-  vocab/                 Sổ đầy đủ: header (Từ vựng / Ôn tập / Cài đặt), menu Dữ liệu cạnh tiêu đề, lọc, bảng, thao tác hàng loạt;
-                         Cài đặt là một mục của trang (vocab.html#settings)
+  vocab/                 Sổ đầy đủ: menu Dữ liệu cạnh tiêu đề, lọc, bảng, thao tác hàng loạt
   review/                Ôn tập flashcard
   guide/                 Hướng dẫn lấy API key (guide.html#google)
 lib/
@@ -26,7 +25,8 @@ lib/
     speech.ts            Phát âm: giọng người thật / Google / giọng máy, nhiều ngôn ngữ
     google-*.ts          Google Cloud: kiểm tra key, Text-to-Speech, Speech-to-Text, bộ đếm mức dùng
     images.ts            Ảnh minh hoạ: tìm, tải (có giới hạn), thu nhỏ, lưu IndexedDB
-  components/            Component dùng chung (AddWordForm, WordCard, SettingsPanel, ImageMenu…)
+  components/            Component dùng chung (AppHeader + SettingsDialog: header và hộp Cài đặt của các trang sổ /
+                         ôn tập / hướng dẫn; AddWordForm, WordCard, SettingsPanel, ImageMenu…)
   components/ui/         Component shadcn-svelte (thêm bằng: npx shadcn-svelte@latest add <tên>)
   content/               Đọc chữ bôi đen, đưa giao diện nổi lên top layer
   i18n/                  Đa ngôn ngữ: core + từ điển vi/ en/ theo từng phần

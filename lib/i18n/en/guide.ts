@@ -4,7 +4,6 @@ import type vi from "../vi/guide";
 export default {
   "guide.pageTitle": "Get an API key",
   "guide.subtitle": "Pick a translation service and follow the steps. No coding needed.",
-  "guide.back": "Back to notebook",
   "guide.providers": "Translation services",
   "guide.inUse": "In use",
   "guide.soon": "Coming soon",

@@ -6,7 +6,6 @@ export default {
   "vocab.navWords": "Words",
   "vocab.data": "Data",
   "vocab.subtitle": "Every word you've saved while browsing",
-  "vocab.reviewDue": "Review ({count})",
   "vocab.exportCsv": "Export CSV",
   "vocab.backupJson": "Back up JSON",
   "vocab.importJson": "Import JSON",

@@ -2,6 +2,7 @@
   // Ôn tập flashcard với lịch ôn ngắt quãng (lib/srs.ts).
   // Màn chuẩn bị → lượt ôn (lật thẻ, tự chấm Quên/Khó/Nhớ/Dễ) → kết quả.
   // Phím tắt: Space/Enter lật · 1–4 chấm · S nghe lại · Esc dừng.
+  import AppHeader from "@/lib/components/AppHeader.svelte";
   import PronounceCheck from "@/lib/components/PronounceCheck.svelte";
   import { loadImage } from "@/lib/images";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -240,17 +241,15 @@
 
 
 {#if $loaded}
+<AppHeader current="review" sampleWord={() => (screen === "session" ? w : undefined) || $words[0]} />
 <div class="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
-  <header class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <Layers class="size-8 text-brand-text" />
-      <div>
-        <h1 class="text-2xl font-bold">{$t("review.title")}</h1>
-        <p class="text-sm text-muted-foreground">{$t("review.subtitle")}</p>
-      </div>
+  <div class="flex items-center gap-3">
+    <Layers class="size-8 text-brand-text" />
+    <div>
+      <h1 class="text-2xl font-bold">{$t("review.title")}</h1>
+      <p class="text-sm text-muted-foreground">{$t("review.subtitle")}</p>
     </div>
-    <Button variant="outline" href="vocab.html"><BookOpen /> {$t("review.backToNotebook")}</Button>
-  </header>
+  </div>
 
   {#if screen === "setup"}
     <!-- 1. Chuẩn bị -->

@@ -164,9 +164,9 @@ export default defineBackground(() => {
     IMAGE_USAGE: () => imageUsage().then((u) => ({ ok: true, ...u })),
 
     // ---------- Mở trang ----------
-    // Content script không được gọi chrome.tabs nên nhờ background mở; chỉ cho phép trang sổ / ôn tập.
+    // Content script không được gọi chrome.tabs nên nhờ background mở; chỉ cho phép trang sổ / ôn tập / hướng dẫn.
     OPEN_FULL: (m) => {
-      const path = typeof m.path === "string" && /^(vocab|review)\.html([?#].*)?$/.test(m.path) ? m.path : "vocab.html";
+      const path = typeof m.path === "string" && /^(vocab|review|guide)\.html([?#].*)?$/.test(m.path) ? m.path : "vocab.html";
       return chrome.tabs.create({ url: chrome.runtime.getURL(path) }).then(() => ({ ok: true }));
     },
   };

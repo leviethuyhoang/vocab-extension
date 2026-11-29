@@ -69,7 +69,7 @@
   // Mở từ popup với ?tag=… thì lọc sẵn theo tag; vocab.html#settings thì mở sẵn hộp Cài đặt.
   const params = new URLSearchParams(location.search);
   if (params.get("tag")) f.tags.add(params.get("tag")!.toLowerCase());
-  let settingsOpen = $state(location.hash === "#settings");
+  let settingsOpen = $state(location.hash.startsWith("#settings")); // #settings-google: mở và đưa tới ô API key
   let settingsStatus = $state({ text: "", error: false });
 
   // Tìm kiếm: chờ ngừng gõ 150ms mới lọc (gõ nhanh "resilient" chỉ lọc 1 lần).

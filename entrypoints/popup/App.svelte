@@ -14,6 +14,7 @@
   import { Input } from "@/lib/components/ui/input";
   import * as Tabs from "@/lib/components/ui/tabs";
   import AddWordForm from "@/lib/components/AddWordForm.svelte";
+  import GoogleKeyTip from "@/lib/components/GoogleKeyTip.svelte";
   import IconButton from "@/lib/components/IconButton.svelte";
   import SettingsPanel from "@/lib/components/SettingsPanel.svelte";
   import WordCard from "@/lib/components/WordCard.svelte";
@@ -85,6 +86,7 @@
 
       <!-- Tab Từ vựng -->
       <Tabs.Content value="words" class="flex min-h-0 flex-col gap-2 px-3 pt-3">
+        <GoogleKeyTip />
         <AddWordForm layout="compact" onresult={(text, ok) => setStatus(text, !ok)} />
         {#if status.text}
           <p class={cn("-mt-0.5 text-xs", status.error ? "text-destructive" : "text-success")} role="status">{status.text}</p>

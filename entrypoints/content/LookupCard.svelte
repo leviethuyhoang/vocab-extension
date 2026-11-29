@@ -11,6 +11,7 @@
   import { Button } from "@/lib/components/ui/button";
   import Highlight from "@/lib/components/Highlight.svelte";
   import IconButton from "@/lib/components/IconButton.svelte";
+  import GoogleKeyTip from "@/lib/components/GoogleKeyTip.svelte";
   import SpeakButton from "@/lib/components/SpeakButton.svelte";
   import type { Selected } from "@/lib/content/selection";
   import { locale, LOCALES, t, type MessageKey } from "@/lib/i18n";
@@ -266,6 +267,8 @@
           </div>
         </section>
       {/if}
+      <!-- Chưa có Google API key: gợi ý thêm để dịch chính xác hơn, giọng đọc tự nhiên -->
+      <GoogleKeyTip variant="card" />
     {/if}
   </div>
 

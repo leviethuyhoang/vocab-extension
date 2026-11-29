@@ -107,6 +107,18 @@
     }
   }
 
+  // Mở từ gợi ý "Thêm Google API key" (vocab.html#settings-google): cuộn tới ô API key và đặt con trỏ vào đó.
+  $effect(() => {
+    if (variant !== "page" || location.hash !== "#settings-google") return;
+    const timer = setTimeout(() => {
+      const field = document.getElementById("set-gkey");
+      field?.scrollIntoView({ block: "center" });
+      field?.focus({ preventScroll: true });
+      history.replaceState(null, "", location.pathname + location.search);
+    }, 400); // chờ hộp Cài đặt mở xong
+    return () => clearTimeout(timer);
+  });
+
   const openGuide = () => chrome.tabs.create({ url: chrome.runtime.getURL(guidePath("google")) });
 
   // Thanh trượt: cập nhật số ngay khi kéo, thả tay mới lưu.

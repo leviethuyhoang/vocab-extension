@@ -29,6 +29,7 @@
   import { onMount, tick } from "svelte";
   import AddWordForm from "@/lib/components/AddWordForm.svelte";
   import LookupCard from "./LookupCard.svelte";
+  import GoogleKeyTip from "@/lib/components/GoogleKeyTip.svelte";
   import IconButton from "@/lib/components/IconButton.svelte";
   import WordCard from "@/lib/components/WordCard.svelte";
   import { Button } from "@/lib/components/ui/button";
@@ -356,6 +357,7 @@
             </header>
 
             <div class="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-3">
+              <GoogleKeyTip />
               <AddWordForm bind:this={form} layout="compact" {extra} onresult={(text, ok) => showToast(text, ok)} />
               <div class="relative">
                 <Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />

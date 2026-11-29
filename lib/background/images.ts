@@ -9,7 +9,7 @@
 // ("Ảnh khác") nằm trong IndexedDB (store "candidates") để mỗi từ trong sổ gọn nhẹ.
 import { tr } from "@/lib/i18n/bg";
 import type { ImageCandidate, Word, WordImage } from "../types";
-import { hasLetter, wordLang } from "../speech-lang";
+import { hasLetter, wordLang } from "../lang";
 import { looksEnglish } from "../words";
 import { translateDetailed } from "./translate";
 import { enqueue, getSettings, getWord, getWords, patchWord, setWords } from "./store";
@@ -164,18 +164,86 @@ async function fromOpenverse(word: string): Promise<ImageCandidate[]> {
 }
 
 /** Tải ảnh, thu nhỏ cạnh dài về 480px và nén WebP (OffscreenCanvas chạy được trong service worker). */
+// Giới hạn khi tải ảnh (ảnh tự tìm và ảnh từ link người dùng dán):
+const MAX_DOWNLOAD = 20 * 1024 * 1024; // 20 MB dữ liệu tải về
+const MAX_PIXELS = 50_000_000; // 50 megapixel (vd. 8000×6000); lớn hơn thì giải nén tốn hàng GB RAM
+const DOWNLOAD_TIMEOUT = 20_000; // 20 giây
+
+/** Lỗi ảnh có lý do rõ ràng (quá lớn, quá lâu) — khác lỗi mạng / quyền truy cập. */
+export class ImageError extends Error {
+  constructor(public code: "tooBig" | "tooManyPixels" | "timeout") {
+    super(code);
+  }
+}
+
+/** Đọc kích thước (rộng × cao) từ phần đầu file ảnh, KHÔNG giải nén cả ảnh. Không nhận ra định dạng thì trả null. */
+function imageSize(b: Uint8Array): { w: number; h: number } | null {
+  const u16 = (i: number) => (b[i]! << 8) | b[i + 1]!;
+  const u32 = (i: number) => ((b[i]! << 24) | (b[i + 1]! << 16) | (b[i + 2]! << 8) | b[i + 3]!) >>> 0;
+  const le16 = (i: number) => b[i]! | (b[i + 1]! << 8);
+  const le24 = (i: number) => b[i]! | (b[i + 1]! << 8) | (b[i + 2]! << 16);
+  if (b.length < 30) return null;
+  if (b[0] === 0x89 && b[1] === 0x50) return { w: u32(16), h: u32(20) }; // PNG (IHDR)
+  if (b[0] === 0x47 && b[1] === 0x49) return { w: le16(6), h: le16(8) }; // GIF
+  if (b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45) {
+    // WebP: VP8 / VP8L / VP8X
+    const kind = String.fromCharCode(b[12]!, b[13]!, b[14]!, b[15]!);
+    if (kind === "VP8 ") return { w: le16(26) & 0x3fff, h: le16(28) & 0x3fff };
+    if (kind === "VP8L") return { w: 1 + (le16(21) & 0x3fff), h: 1 + (((b[22]! >> 6) | (b[23]! << 2) | ((b[24]! & 0x0f) << 10)) & 0x3fff) };
+    if (kind === "VP8X") return { w: 1 + le24(24), h: 1 + le24(27) };
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    // JPEG: tìm khối SOF (chứa kích thước)
+    for (let i = 2; i + 9 < b.length; ) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1]!;
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { w: u16(i + 7), h: u16(i + 5) };
+      i += 2 + u16(i + 2);
+    }
+  }
+  return null;
+}
+
+/** Tải ảnh (tối đa 20 MB, 20 giây, 50 megapixel), thu nhỏ cạnh dài còn 480px và nén WebP. */
 async function download(src: string): Promise<Blob> {
-  const res = await fetch(src);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  if (Number(res.headers.get("content-length")) > 20 * 1024 * 1024) throw new Error("too big");
-  const bitmap = await createImageBitmap(await res.blob()); // không phải ảnh thì lỗi ở đây
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale));
-  const h = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = new OffscreenCanvas(w, h);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return canvas.convertToBlob({ type: "image/webp", quality: 0.8 });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), DOWNLOAD_TIMEOUT);
+  try {
+    const res = await fetch(src, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (Number(res.headers.get("content-length")) > MAX_DOWNLOAD) throw new ImageError("tooBig");
+    // Đọc dần từng phần và dừng ngay khi vượt 20 MB (máy chủ có thể không báo trước kích thước).
+    const reader = res.body!.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_DOWNLOAD) {
+        ctrl.abort();
+        throw new ImageError("tooBig");
+      }
+      chunks.push(value as Uint8Array<ArrayBuffer>);
+    }
+    const head = chunks[0] ?? new Uint8Array();
+    const size = imageSize(head.length >= 64 * 1024 ? head : new Uint8Array(await new Blob(chunks.slice(0, 8)).arrayBuffer()));
+    if (size && size.w * size.h > MAX_PIXELS) throw new ImageError("tooManyPixels");
+
+    const bitmap = await createImageBitmap(new Blob(chunks, { type: res.headers.get("content-type") || "" })); // không phải ảnh thì lỗi ở đây
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = new OffscreenCanvas(w, h);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    return canvas.convertToBlob({ type: "image/webp", quality: 0.8 });
+  } catch (e) {
+    if (ctrl.signal.aborted && !(e instanceof ImageError)) throw new ImageError("timeout");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Ghi thông tin ảnh vào từ (nếu từ còn đó và chưa bị đổi chữ). */
@@ -292,7 +360,12 @@ export async function setImageFromUrl(id: string, raw: string) {
   let blob: Blob;
   try {
     blob = await download(url.href);
-  } catch {
+  } catch (e) {
+    // Ảnh quá lớn / tải quá lâu: báo đúng lý do (không phải chuyện quyền truy cập).
+    if (e instanceof ImageError) {
+      const key = e.code === "timeout" ? "bg.imageTimeout" : e.code === "tooBig" ? "bg.imageTooBig" : "bg.imageTooManyPixels";
+      return { ok: false, error: tr(key) };
+    }
     const allowed = await chrome.permissions.contains({ origins: [origin] }).catch(() => false);
     return allowed ? { ok: false, error: tr("bg.linkFailed") } : { ok: false, code: "needPermission", origin, error: tr("bg.linkNeedPermission", { host: url.host }) };
   }

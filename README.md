@@ -108,10 +108,12 @@ Cấu trúc code, cách lưu dữ liệu và cách từng tính năng hoạt đ�
 - Dịch: [MyMemory](https://mymemory.translated.net), [Google Cloud Translation](https://cloud.google.com/translate).
 - Icon: [Lucide](https://lucide.dev).
 
-## Giấy phép
+## Bản quyền
 
-[MIT](LICENSE): bạn được tự do dùng, sửa và phân phối lại mã nguồn, kể cả cho mục đích thương mại,
-miễn là giữ lại thông báo bản quyền và giấy phép.
+© 2026 HoangLVH. Bảo lưu mọi quyền.
+
+Mã nguồn được công khai để tham khảo. Chưa cho phép sao chép, sửa đổi, phân phối lại hay dùng cho mục đích
+thương mại khi chưa có sự đồng ý bằng văn bản của tác giả.
 
 Dữ liệu lấy từ các dịch vụ bên ngoài (định nghĩa Wiktionary, ảnh Wikipedia / Openverse…) có giấy phép riêng
-của từng nguồn, không thuộc giấy phép MIT của mã nguồn.
+của từng nguồn.

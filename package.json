@@ -1,7 +1,7 @@
 {
   "name": "vocab-saver",
   "description": "Sổ từ vựng: lưu từ bằng cách bôi đen trên trang web hoặc nhập tay.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "private": true,
   "version": "2.0.0",
   "type": "module",

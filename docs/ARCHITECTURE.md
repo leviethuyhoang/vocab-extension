@@ -78,6 +78,19 @@ khoảng 80 ms. Sổ kiểu cũ (một mảng `words`) được tự chuyển �
 - Giao diện nằm trong Shadow DOM và được đưa lên top layer (Popover API, `lib/content/top-layer.ts`)
   để không bị CSS hay header / video của trang web che.
 
+## Tìm kiếm
+
+`lib/search.ts`, dùng ở trang sổ, popup và bảng nổi; lọc và xếp hạng ngay trong bộ nhớ (không chỉ mục):
+
+- **Bỏ dấu**: so trên chữ đã chuẩn hoá (chữ thường, bỏ dấu, "đ" → "d"). Gõ có dấu thì khớp đúng cả dấu được ưu tiên.
+- **Xếp hạng**: khớp đúng cả từ > khớp đầu từ > khớp đầu một chữ > chứa bên trong; khớp ở từ > nghĩa > tag.
+  Điểm bằng nhau thì theo cách sắp xếp đang chọn.
+- **Gõ sai**: khoảng cách chỉnh sửa Damerau–Levenshtein (đổi / thêm / bớt / đảo 2 ký tự); cho phép 0 lỗi
+  (≤3 ký tự), 1 lỗi (4–5), 2 lỗi (≥6); so cả với phần đầu của từ khi đang gõ dở. Gõ sai trong nghĩa chỉ
+  hiện khi không có kết quả khớp thật.
+- `#tag`: chỉ tìm theo tag. Chữ chuẩn hoá của mỗi từ được nhớ theo object (WeakMap).
+- 5.000 từ: khoảng 10 ms mỗi lượt tìm.
+
 ## Đa ngôn ngữ giao diện (Tiếng Việt / English)
 
 - Người dùng đổi trong **Cài đặt → Ngôn ngữ** (Tự động theo trình duyệt / Tiếng Việt / English).

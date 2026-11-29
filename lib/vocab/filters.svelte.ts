@@ -2,7 +2,7 @@
 import { SvelteSet } from "svelte/reactivity";
 import { dayStart } from "../srs";
 import type { Word } from "../types";
-import { matchesQuery } from "../words";
+import { searchWords } from "../search";
 import type { MessageKey, TFunction } from "../i18n/core";
 
 export type DatePreset = "all" | "today" | "yesterday" | "7d" | "30d" | "month" | "custom";
@@ -122,8 +122,7 @@ export class VocabFilters {
   apply(words: Word[]): Word[] {
     const range = this.range;
     const picked = [...this.tags];
-    return words
-      .filter((w) => matchesQuery(w, this.q))
+    const filtered = words
       .filter((w) => (this.meaning === "noMeaning" ? !w.meaning : this.meaning === "hasMeaning" ? !!w.meaning : true))
       .filter((w) => {
         const own = (w.tags || []).map((t) => t.toLowerCase());
@@ -131,8 +130,10 @@ export class VocabFilters {
         if (!picked.length) return true;
         return this.tagMode === "all" ? picked.every((t) => own.includes(t)) : picked.some((t) => own.includes(t));
       })
-      .filter((w) => !range || (w.createdAt >= range[0] && w.createdAt < range[1]))
-      .sort(sorters[this.sort]);
+      .filter((w) => !range || (w.createdAt >= range[0] && w.createdAt < range[1]));
+    // Có chữ tìm: từ liên quan nhất lên trước (bỏ dấu, chịu gõ sai — lib/search.ts); điểm bằng nhau thì theo
+    // cách sắp xếp đang chọn. Ô tìm trống: chỉ sắp xếp.
+    return searchWords(filtered, this.q, sorters[this.sort]);
   }
 
   /** Số từ của từng mốc ngày (hiện trong ô chọn: "Hôm nay (3)"). */

@@ -70,14 +70,6 @@ export const tagName = (words: Word[], key: string) =>
 
 // ---------- Tìm kiếm ----------
 
-/** Tìm theo từ, nghĩa hoặc tag. Gõ "#ielts" để chỉ tìm trong tag. */
-export function matchesQuery(w: Word, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  const tags = (w.tags || []).map((t) => t.toLowerCase());
-  if (q.startsWith("#")) return tags.some((t) => t.includes(q.slice(1)));
-  return w.word.toLowerCase().includes(q) || (w.meaning || "").toLowerCase().includes(q) || tags.some((t) => t.includes(q));
-}
 
 /** Phiên âm IPA theo giọng đang chọn. */
 export function phoneticOf(w: Word, accent: Accent = "us"): string {

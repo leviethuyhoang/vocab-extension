@@ -42,7 +42,7 @@
   import { bringToFront } from "@/lib/content/top-layer";
   import { applyTheme } from "@/lib/theme";
   import type { Word } from "@/lib/types";
-  import { matchesQuery } from "@/lib/words";
+  import { searchWords } from "@/lib/search";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
 
@@ -211,7 +211,7 @@
     return same ? { context: prefill!.context, url: prefill!.url, title: prefill!.title } : { url: location.href, title: document.title };
   }
 
-  const shown = $derived(open ? $words.filter((w) => matchesQuery(w, query.trim().toLowerCase())).slice(0, 30) : []);
+  const shown = $derived(open ? searchWords($words, query).slice(0, 30) : []); // xếp hạng, bỏ dấu, chịu gõ sai
   const due = $derived($words.filter((w) => w.meaning && srsIsDue(w)).length);
 
   async function go(path: string) {

@@ -21,7 +21,7 @@
   import { openPage } from "@/lib/messages";
   import { srsIsDue } from "@/lib/srs";
   import { words } from "@/lib/stores";
-  import { matchesQuery } from "@/lib/words";
+  import { searchWords } from "@/lib/search";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
 
@@ -51,7 +51,7 @@
   let status = $state({ text: "", error: false });
   let statusTimer: ReturnType<typeof setTimeout>;
 
-  const matched = $derived($words.filter((w) => matchesQuery(w, query)));
+  const matched = $derived(searchWords($words, query)); // bỏ dấu, xếp hạng, chịu gõ sai (lib/search.ts)
   const shown = $derived(matched.slice(0, LIMIT));
   const due = $derived($words.filter((w) => w.meaning && srsIsDue(w)).length);
 

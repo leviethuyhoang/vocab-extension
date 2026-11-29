@@ -123,8 +123,10 @@ export interface Settings {
   lookupAuto?: boolean;
   /** Thẻ tra từ hiện định nghĩa tiếng Anh ("en") hay bản dịch sang ngôn ngữ đích ("target"). */
   lookupLang?: "en" | "target";
-  /** Đã ẩn gợi ý "Thêm Google API key" (thẻ tra từ, popup, bảng nổi). */
+  /** Đã ẩn hẳn gợi ý "Thêm Google API key" (thẻ tra từ, popup, bảng nổi) — tích "Không hiện lại". */
   keyTipHidden?: boolean;
+  /** Tạm ẩn gợi ý tới thời điểm này (ms) — bấm ✕ mà không tích "Không hiện lại". */
+  keyTipSnoozeUntil?: number;
   /** Tự thêm ảnh minh hoạ (Wikipedia / Openverse) khi lưu từ. Mặc định bật. */
   autoImage?: boolean;
   accentColor?: string;

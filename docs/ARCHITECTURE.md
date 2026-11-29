@@ -13,7 +13,7 @@ entrypoints/
   floating-ui.ts         Bảng nổi đầy đủ — chỉ được import() khi người dùng bấm lần đầu
   offscreen/             Trang ẩn phát âm thanh (service worker không có <audio>)
   popup/                 Popup khi bấm icon extension
-  vocab/                 Sổ đầy đủ: header (Từ vựng / Ôn tập / Cài đặt, menu Dữ liệu), lọc, bảng, thao tác hàng loạt;
+  vocab/                 Sổ đầy đủ: header (Từ vựng / Ôn tập / Cài đặt), menu Dữ liệu cạnh tiêu đề, lọc, bảng, thao tác hàng loạt;
                          Cài đặt là một mục của trang (vocab.html#settings)
   review/                Ôn tập flashcard
   guide/                 Hướng dẫn lấy API key (guide.html#google)

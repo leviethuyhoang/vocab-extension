@@ -388,7 +388,7 @@
 {/snippet}
 
 {#if $loaded}
-<!-- Header cố định: tên sổ, điều hướng (Từ vựng / Ôn tập / Cài đặt), menu Dữ liệu -->
+<!-- Header cố định: tên sổ + điều hướng (Từ vựng / Ôn tập / Cài đặt) -->
 <header class="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
   <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
     <button type="button" class="mr-2 flex shrink-0 items-center gap-2" onclick={() => setView("words")}>
@@ -408,20 +408,6 @@
       </a>
       {@render navItem("settings", $t("settings.title"), Settings)}
     </nav>
-    <span class="flex-1"></span>
-    <!-- Dữ liệu: xuất / sao lưu / nhập / xoá tất cả -->
-    <Popover.Root bind:open={dataOpen}>
-      <Popover.Trigger class={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")} aria-label={$t("vocab.data")} title={$t("vocab.data")}>
-        <Database class="size-4" /> <span class="hidden sm:inline">{$t("vocab.data")}</span> <ChevronDown class="size-3.5 opacity-60" />
-      </Popover.Trigger>
-      <Popover.Content align="end" class="w-56 gap-0 p-1">
-        {@render dataItem($t("vocab.exportCsv"), Download, () => exportCsv(list))}
-        {@render dataItem($t("vocab.backupJson"), Save, () => exportJson($words))}
-        {@render dataItem($t("vocab.importJson"), Upload, () => fileInput?.click())}
-        <div class="my-1 h-px bg-border"></div>
-        {@render dataItem($t("vocab.deleteAll"), Trash2, deleteAll, true, !$words.length)}
-      </Popover.Content>
-    </Popover.Root>
     <input bind:this={fileInput} type="file" accept=".json,application/json" class="hidden" onchange={importFile} />
   </div>
 </header>
@@ -446,9 +432,25 @@
 </main>
 {:else}
 <main class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 pb-28 sm:px-6">
-  <div>
-    <h1 class="text-2xl font-bold">{$t("vocab.navWords")}</h1>
-    <p class="text-sm text-muted-foreground">{$t("vocab.subtitle")}</p>
+  <!-- Tiêu đề trang + menu Dữ liệu (xuất / sao lưu / nhập / xoá tất cả) -->
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">{$t("vocab.navWords")}</h1>
+      <p class="text-sm text-muted-foreground">{$t("vocab.subtitle")}</p>
+    </div>
+    <!-- Dữ liệu: xuất / sao lưu / nhập / xoá tất cả -->
+    <Popover.Root bind:open={dataOpen}>
+      <Popover.Trigger class={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")} aria-label={$t("vocab.data")} title={$t("vocab.data")}>
+        <Database class="size-4" /> {$t("vocab.data")} <ChevronDown class="size-3.5 opacity-60" />
+      </Popover.Trigger>
+      <Popover.Content align="end" class="w-56 gap-0 p-1">
+        {@render dataItem($t("vocab.exportCsv"), Download, () => exportCsv(list))}
+        {@render dataItem($t("vocab.backupJson"), Save, () => exportJson($words))}
+        {@render dataItem($t("vocab.importJson"), Upload, () => fileInput?.click())}
+        <div class="my-1 h-px bg-border"></div>
+        {@render dataItem($t("vocab.deleteAll"), Trash2, deleteAll, true, !$words.length)}
+      </Popover.Content>
+    </Popover.Root>
   </div>
 
   <!-- Thống kê (bấm để lọc nhanh) -->

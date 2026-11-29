@@ -14,7 +14,7 @@ import { looksEnglish, normalize } from "../words";
 import { lookupDict, enrichWord } from "./dictionary";
 import { googleReady } from "./google-check";
 import { googleSpeech } from "./google-tts";
-import { getSettings, getWords } from "./store";
+import { getSettings, getWord, getWords } from "./store";
 
 const clampRate = (r: unknown) => Math.min(2, Math.max(0.5, Number(r) || 1));
 
@@ -139,7 +139,7 @@ export async function speakWord({ word: input, id, lang: hint }: { word?: string
   stopAll();
 
   // Từ đã lưu có ghi ngôn ngữ (vd. "ja" do dịch vụ dịch nhận ra) thì đọc theo ngôn ngữ đó.
-  if (!hint && id) hint = (await getWords()).find((w) => w.id === id)?.lang;
+  if (!hint && id) hint = (await getWord(id))?.lang;
   // Không phải tiếng Anh: đọc bằng giọng của ngôn ngữ đó.
   const lang = hint && hint !== "en" ? detectLang(word, hint) : hint === "en" ? "en" : detectLang(word);
   if (lang && lang !== "en") return speakOther(word.slice(0, 500), lang, settings);

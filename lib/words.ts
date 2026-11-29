@@ -2,7 +2,7 @@
 import { LOCALES, makeT, resolveLocale } from "./i18n/core";
 import type { Accent, Word } from "./types";
 
-export const MAX_WORD_LEN = 100;
+export { MAX_WORD_LEN } from "./content/selection";
 export const MAX_TAGS = 10;
 export const MAX_TAG_LEN = 30;
 

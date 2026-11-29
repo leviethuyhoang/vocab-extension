@@ -1,5 +1,15 @@
+<script lang="ts" module>
+  import type { Selected as Sel } from "@/lib/content/selection";
+  /** Việc script nhẹ đang làm dở khi trao cho bảng nổi đầy đủ (xem entrypoints/floating-ui.ts). */
+  export type InitialAction =
+    | { type: "lookup"; sel: Sel }
+    | { type: "save"; sel: Sel }
+    | { type: "panel" }
+    | { type: "toast"; text: string; ok: boolean };
+</script>
+
 <script lang="ts">
-  // Giao diện nổi trên mọi trang web:
+  // Giao diện nổi trên mọi trang web (bản đầy đủ, chỉ nạp khi cần — xem entrypoints/floating-ui.ts):
   //  1. Nút "+ Lưu từ" hiện cạnh chữ khi bôi đen.
   //  2. Nút nổi cố định ở góc (kéo thả được, nhớ vị trí); bấm vào mở bảng mini để thêm / tra nhanh.
   //  3. Thông báo (toast).
@@ -35,7 +45,11 @@
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
 
-  let { host, registerToast }: { host: HTMLElement; registerToast: (fn: (text: string, ok: boolean) => void) => void } = $props();
+  let {
+    host,
+    registerToast,
+    initial = null,
+  }: { host: HTMLElement; registerToast: (fn: (text: string, ok: boolean) => void) => void; initial?: InitialAction | null } = $props();
 
   const FAB = 44;
   const PANEL_W = 360; // gần bằng popup (380px)
@@ -212,6 +226,18 @@
     await updateSettings({ showFab: false });
     showToast($t("content.fabHidden"));
   }
+
+  // Làm tiếp việc mà script nhẹ đã nhận (người dùng bấm trước khi bảng đầy đủ kịp nạp).
+  onMount(() => {
+    const init = initial;
+    if (!init) return;
+    if (init.type === "lookup") openLookup(init.sel);
+    else if (init.type === "save") {
+      const { rect: _rect, ...data } = init.sel;
+      save(data);
+    } else if (init.type === "panel") tick().then(openPanel);
+    else if (init.type === "toast") showToast(init.text, init.ok);
+  });
 
   onMount(() => {
     const onDown = (e: MouseEvent) => {

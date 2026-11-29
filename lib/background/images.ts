@@ -5,16 +5,18 @@
 //   2. Openverse (openverse.org) — kho ảnh giấy phép mở (Creative Commons), dùng khi Wikipedia không có.
 // Ảnh được thu nhỏ (cạnh dài 480px) + nén WebP rồi lưu dạng Blob trong IndexedDB của extension,
 // tách khỏi danh sách từ (chrome.storage) để sổ vẫn mở nhanh dù có hàng nghìn ảnh.
-// Thông tin ảnh (nguồn, tác giả, giấy phép, các ảnh dự phòng) nằm ở word.image.
+// Thông tin ảnh đang dùng (nguồn, tác giả, giấy phép) nằm ở word.image.current; danh sách ảnh dự phòng
+// ("Ảnh khác") nằm trong IndexedDB (store "candidates") để mỗi từ trong sổ gọn nhẹ.
 import { tr } from "@/lib/i18n/bg";
 import type { ImageCandidate, Word, WordImage } from "../types";
 import { hasLetter, wordLang } from "../speech-lang";
 import { looksEnglish } from "../words";
 import { translateDetailed } from "./translate";
-import { enqueue, getSettings, getWords, setWords } from "./store";
+import { enqueue, getSettings, getWord, getWords, patchWord, setWords } from "./store";
 
 const DB_NAME = "vocab-images";
 const STORE = "images";
+const CANDIDATES = "candidates";
 const MAX_SIDE = 480;
 const RETRY_NONE_MS = 14 * 24 * 60 * 60 * 1000; // không tìm thấy ảnh: 14 ngày sau mới thử lại
 
@@ -24,8 +26,12 @@ export const autoImageOn = async () => (await getSettings()).autoImage !== false
 let dbPromise: Promise<IDBDatabase> | null = null;
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
+      if (!d.objectStoreNames.contains(CANDIDATES)) d.createObjectStore(CANDIDATES); // bản 2: danh sách ảnh dự phòng
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => {
       dbPromise = null;
@@ -35,10 +41,10 @@ function db() {
   return dbPromise;
 }
 
-async function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store = STORE): Promise<T> {
   const d = await db();
   return new Promise((resolve, reject) => {
-    const req = fn(d.transaction(STORE, mode).objectStore(STORE));
+    const req = fn(d.transaction(store, mode).objectStore(store));
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -47,6 +53,12 @@ async function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 const putBlob = (id: string, blob: Blob) => idb("readwrite", (s) => s.put(blob, id));
 const getBlob = (id: string) => idb<Blob | undefined>("readonly", (s) => s.get(id));
 const deleteBlob = (id: string) => idb("readwrite", (s) => s.delete(id));
+const putCandidates = (id: string, list: ImageCandidate[]) => idb("readwrite", (s) => s.put(list, id), CANDIDATES);
+const deleteCandidates = (id: string) => idb("readwrite", (s) => s.delete(id), CANDIDATES);
+/** Danh sách ảnh dự phòng của một từ (IndexedDB; từ chưa chuyển thì còn nằm trong word.image.candidates). */
+async function candidatesOf(w: Word): Promise<ImageCandidate[]> {
+  return w.image?.candidates ?? (await idb<ImageCandidate[] | undefined>("readonly", (s) => s.get(w.id), CANDIDATES).catch(() => undefined)) ?? [];
+}
 
 /** Ảnh của một từ dạng data URL (để gửi sang popup / bảng nổi trên trang web). */
 export async function getImageDataUrl(id: string): Promise<string | null> {
@@ -69,6 +81,35 @@ async function cleanupOrphans(words: Word[]) {
   const keep = new Set(words.map((w) => w.id));
   const keys = (await idb<IDBValidKey[]>("readonly", (s) => s.getAllKeys())) as string[];
   for (const k of keys) if (!keep.has(k)) await deleteBlob(k);
+  const lists = (await idb<IDBValidKey[]>("readonly", (s) => s.getAllKeys(), CANDIDATES)) as string[];
+  for (const k of lists) if (!keep.has(k)) await deleteCandidates(k);
+}
+
+/**
+ * Chuyển danh sách ảnh dự phòng của các từ cũ (word.image.candidates) sang IndexedDB, chỉ giữ ảnh đang dùng
+ * trong từ. Giảm khoảng 70% dung lượng sổ. Chạy một lần khi khởi động (từ đã chuyển thì bỏ qua).
+ */
+export async function migrateCandidates() {
+  return enqueue(async () => {
+    const words = await getWords();
+    let moved = 0;
+    for (const w of words) {
+      const list = w.image?.candidates;
+      if (!w.image || !list) continue;
+      await putCandidates(w.id, list);
+      w.image = slim(w.image, list);
+      moved++;
+    }
+    if (moved) await setWords(words);
+    return moved;
+  });
+}
+
+/** Thông tin ảnh gọn để lưu trong từ: ảnh đang dùng + số ảnh dự phòng (không kèm danh sách). */
+function slim(image: WordImage, list: ImageCandidate[] = []): WordImage {
+  const { candidates: _drop, ...rest } = image;
+  if (image.status !== "ok") return { ...rest, current: undefined, total: undefined };
+  return { ...rest, current: list[image.index ?? 0] ?? image.current, total: list.length || image.total };
 }
 
 // ---------- Tìm ảnh ----------
@@ -138,14 +179,17 @@ async function download(src: string): Promise<Blob> {
 }
 
 /** Ghi thông tin ảnh vào từ (nếu từ còn đó và chưa bị đổi chữ). */
-function saveMeta(id: string, word: string, image: WordImage) {
+/** Lưu thông tin ảnh vào từ; `candidates` (nếu có) cất vào IndexedDB, từ chỉ giữ ảnh đang dùng. */
+async function saveMeta(id: string, word: string, image: WordImage) {
+  const list = image.candidates;
+  if (list) await putCandidates(id, list);
+  else if (image.status !== "ok") await deleteCandidates(id).catch(() => {});
   return enqueue(async () => {
-    const words = await getWords();
-    const w = words.find((x) => x.id === id);
-    if (!w || w.word.toLowerCase() !== word.toLowerCase()) return false;
-    w.image = image;
-    await setWords(words);
-    return true;
+    const w = await patchWord(id, (x) => {
+      if (x.word.toLowerCase() !== word.toLowerCase()) return false;
+      x.image = slim(image, list);
+    });
+    return !!w;
   });
 }
 
@@ -166,7 +210,7 @@ async function useCandidate(w: Word, candidates: ImageCandidate[], start: number
 
 /** Tìm và gắn ảnh cho một từ. `force`: tìm lại cả khi đã có ảnh / đã bị xoá ảnh. */
 export async function findImage(id: string, { force = false } = {}) {
-  const w = (await getWords()).find((x) => x.id === id);
+  const w = (await getWord(id));
   if (!w) return { ok: false, error: tr("bg.notFound") };
   if (!force && w.image && !retryMultilingual(w) && (w.image.status !== "none" || Date.now() - w.image.checkedAt < RETRY_NONE_MS)) {
     return { ok: true, skipped: true };
@@ -205,9 +249,9 @@ async function searchImages(w: Word): Promise<ImageCandidate[]> {
 
 /** "Ảnh khác": chuyển sang ảnh dự phòng kế tiếp; hết thì quay lại ảnh đầu. */
 export async function nextImage(id: string) {
-  const w = (await getWords()).find((x) => x.id === id);
+  const w = (await getWord(id));
   if (!w) return { ok: false, error: tr("bg.notFound") };
-  const list = w.image?.candidates ?? [];
+  const list = await candidatesOf(w);
   if (list.length < 2) return findImage(id, { force: true });
   const from = ((w.image?.index ?? 0) + 1) % list.length;
   return (await useCandidate(w, list, from)) ?? (await useCandidate(w, list, 0)) ?? { ok: false, error: tr("bg.imageNotFound") };
@@ -216,14 +260,14 @@ export async function nextImage(id: string) {
 /** Ảnh người dùng tự tải lên / dán / kéo thả (đã thu nhỏ ở phía trang, xem lib/image-file.ts).
  *  Ảnh tự tìm trước đó được giữ lại làm "ảnh khác". */
 export async function setUploadedImage(id: string, dataUrl: string) {
-  const w = (await getWords()).find((x) => x.id === id);
+  const w = (await getWord(id));
   if (!w) return { ok: false, error: tr("bg.notFound") };
   if (!/^data:image\/(webp|png|jpeg);base64,/.test(dataUrl) || dataUrl.length > 2_000_000) {
     return { ok: false, error: tr("bg.badImage") };
   }
   const blob = await (await fetch(dataUrl)).blob();
   await putBlob(id, blob);
-  const others = (w.image?.candidates ?? []).filter((c) => c.source !== "upload");
+  const others = (await candidatesOf(w)).filter((c) => c.source !== "upload");
   const mine: ImageCandidate = { src: "", source: "upload", credit: "", page: "" };
   await saveMeta(id, w.word, { status: "ok", checkedAt: Date.now(), index: 0, candidates: [mine, ...others], v: Date.now() });
   return { ok: true };
@@ -235,7 +279,7 @@ export async function setUploadedImage(id: string, dataUrl: string) {
  * (optional_host_permissions) rồi gọi lại.
  */
 export async function setImageFromUrl(id: string, raw: string) {
-  const w = (await getWords()).find((x) => x.id === id);
+  const w = (await getWord(id));
   if (!w) return { ok: false, error: tr("bg.notFound") };
   let url: URL;
   try {
@@ -255,14 +299,14 @@ export async function setImageFromUrl(id: string, raw: string) {
   await putBlob(id, blob);
   // Ảnh từ link tải lại được (khác ảnh tải lên) nên vẫn nằm trong danh sách "Ảnh khác".
   const mine: ImageCandidate = { src: url.href, source: "link", credit: url.host, page: url.href };
-  const others = (w.image?.candidates ?? []).filter((c) => c.source !== "upload" && c.src !== url.href);
+  const others = (await candidatesOf(w)).filter((c) => c.source !== "upload" && c.src !== url.href);
   await saveMeta(id, w.word, { status: "ok", checkedAt: Date.now(), index: 0, candidates: [mine, ...others], v: Date.now() });
   return { ok: true };
 }
 
 /** Bỏ ảnh của một từ; đánh dấu "removed" để không tự thêm lại. */
 export async function removeImage(id: string) {
-  const w = (await getWords()).find((x) => x.id === id);
+  const w = (await getWord(id));
   if (!w) return { ok: false, error: tr("bg.notFound") };
   await deleteBlob(id);
   await saveMeta(id, w.word, { status: "removed", checkedAt: Date.now() });

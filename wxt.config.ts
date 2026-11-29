@@ -32,6 +32,9 @@ export default defineConfig({
     // Bỏ ở chế độ dev: `npm run dev` của WXT đã tự thêm "<all_urls>" vào host_permissions (để tự reload),
     // khai thêm quyền tuỳ chọn trùng phạm vi sẽ bị Chrome cảnh báo.
     ...(command === "serve" ? {} : { optional_host_permissions: ["https://*/*", "http://*/*"] }),
+    // Bảng nổi đầy đủ trên trang web: content script nhẹ chỉ import file này khi người dùng cần
+    // (xem entrypoints/content/index.ts), nên trang web phải tải được nó từ extension.
+    web_accessible_resources: [{ resources: ["floating-ui.js"], matches: ["<all_urls>"] }],
     action: {
       default_title: "__MSG_extName__",
       default_icon: {

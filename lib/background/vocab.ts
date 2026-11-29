@@ -6,7 +6,7 @@ import type { Rating, SaveData, Word } from "../types";
 import { guessSourceLang, hasLetter } from "../speech-lang";
 import { MAX_WORD_LEN, normalize, sanitizeTags } from "../words";
 import { enrichWord } from "./dictionary";
-import { enqueue, getWords, setWords } from "./store";
+import { enqueue, getWords, patchWord, setWords } from "./store";
 import { autoTranslateOn, fillMeaning, translateDetailed, withTimeout } from "./translate";
 
 // ---------- Tag ----------
@@ -212,11 +212,8 @@ export function deleteAllWords() {
 export function reviewResult({ id, rating }: { id?: string; rating?: unknown }) {
   return enqueue(async () => {
     if (!isRating(rating)) return { ok: false, error: tr("bg.badRating") };
-    const words = await getWords();
-    const w = words.find((x) => x.id === id);
+    const w = await patchWord(id, (x) => void (x.review = srsNext(x.review, rating as Rating)));
     if (!w) return { ok: false, error: tr("bg.notFound") };
-    w.review = srsNext(w.review, rating as Rating);
-    await setWords(words);
     return { ok: true, review: w.review };
   });
 }

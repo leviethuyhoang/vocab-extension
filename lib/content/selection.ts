@@ -1,6 +1,7 @@
 // Đọc chữ đang bôi đen trên trang web + câu chứa nó (làm ví dụ ngữ cảnh).
 import type { SaveData } from "../types";
-import { MAX_WORD_LEN } from "../words";
+// Hằng số đặt ở đây (không import lib/words) để script nhẹ trên mọi trang không kéo theo từ điển i18n.
+export const MAX_WORD_LEN = 100;
 
 export interface Selected extends SaveData {
   word: string;

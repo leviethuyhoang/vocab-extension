@@ -56,6 +56,11 @@ export interface WordImage {
   status: "ok" | "none" | "removed";
   checkedAt: number;
   index?: number;
+  /** Ảnh đang dùng (nguồn, tác giả, giấy phép). */
+  current?: ImageCandidate;
+  /** Số ảnh dự phòng ("Ảnh khác"). Danh sách đầy đủ nằm trong IndexedDB (lib/background/images.ts). */
+  total?: number;
+  /** Bản cũ: danh sách ảnh dự phòng nằm ngay trong từ (đã chuyển sang IndexedDB, chỉ còn khi chưa chuyển). */
   candidates?: ImageCandidate[];
   /** Đổi mỗi lần thay ảnh, để giao diện tải lại ảnh mới. */
   v?: number;

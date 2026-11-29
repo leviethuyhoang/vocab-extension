@@ -4,7 +4,7 @@
 import { tr } from "@/lib/i18n/bg";
 import type { Dict, DictVoice, Sense } from "../types";
 import { looksEnglish } from "../words";
-import { enqueue, getWords, setWords } from "./store";
+import { enqueue, getWord, getWords, patchWord } from "./store";
 
 const DICT_API = "https://api.dictionaryapi.dev/api/v2/entries/en/";
 const RECHECK_AFTER = 7 * 24 * 3600 * 1000; // từ không tìm thấy thì 7 ngày sau mới tra lại
@@ -96,18 +96,16 @@ const isFresh = (dict?: Dict) => !!dict && (dict.found || Date.now() - dict.chec
 
 /** Tra từ điển cho một từ đã lưu rồi ghi kết quả vào sổ. */
 export async function enrichWord(id: string): Promise<Dict | undefined> {
-  const target = (await getWords()).find((w) => w.id === id);
+  const target = await getWord(id);
   if (!target || isFresh(target.dict)) return target?.dict;
   // Từ tiếng khác (vd. tiếng Nhật): từ điển chỉ có tiếng Anh, không tra.
   const dict = target.lang && target.lang !== "en" ? { found: false, checkedAt: Date.now() } : await lookupDict(target.word);
-  await enqueue(async () => {
-    const words = await getWords();
-    const w = words.find((x) => x.id === id);
-    if (w && w.word.toLowerCase() === target.word.toLowerCase()) {
+  await enqueue(() =>
+    patchWord(id, (w) => {
+      if (w.word.toLowerCase() !== target.word.toLowerCase()) return false;
       w.dict = dict;
-      await setWords(words);
-    }
-  });
+    })
+  );
   return dict;
 }
 

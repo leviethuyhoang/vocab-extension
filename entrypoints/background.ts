@@ -4,7 +4,7 @@ import { lookupEntry } from "@/lib/background/dictionary";
 import { dictate, recognizeSpeech } from "@/lib/background/google-stt";
 import { checkGoogle, watchGoogleKey } from "@/lib/background/google-check";
 import { getGoogleUsage, GOOGLE_FREE } from "@/lib/background/google-usage";
-import { findImage, getImageDataUrl, imageMissing, imageUsage, nextImage, removeImage, setImageFromUrl, setUploadedImage } from "@/lib/background/images";
+import { findImage, migrateCandidates, getImageDataUrl, imageMissing, imageUsage, nextImage, removeImage, setImageFromUrl, setUploadedImage } from "@/lib/background/images";
 import { onLocaleChange, tr } from "@/lib/i18n/bg";
 import type { Result, SaveData } from "@/lib/types";
 import { enrichMissing } from "@/lib/background/dictionary";
@@ -31,6 +31,8 @@ export default defineBackground(() => {
   });
   // Đổi ngôn ngữ trong Cài đặt thì đổi luôn chữ trên menu chuột phải.
   watchGoogleKey();
+  // Sổ cũ: chuyển sang cách lưu mới (mỗi từ một mục) và cất danh sách ảnh dự phòng vào IndexedDB.
+  migrateCandidates().catch((e) => console.warn("[Sổ từ vựng] Chuyển ảnh dự phòng lỗi:", e));
   onLocaleChange(() => chrome.contextMenus.update("save-word", { title: tr("bg.menuSave") }, () => void chrome.runtime.lastError));
 
   // Hỏi bảng nổi trên trang lấy từ + câu ngữ cảnh. Trang không có content script

@@ -28,8 +28,8 @@
   }: { w: Word; size?: string; onerror?: (message: string) => void; onsuccess?: (message: string) => void } = $props();
 
   const has = $derived(w.image?.status === "ok");
-  const current = $derived(has ? w.image?.candidates?.[w.image.index ?? 0] : undefined);
-  const more = $derived((w.image?.candidates?.length ?? 0) > 1);
+  const current = $derived(has ? (w.image?.current ?? w.image?.candidates?.[w.image.index ?? 0]) : undefined);
+  const more = $derived((w.image?.total ?? w.image?.candidates?.length ?? 0) > 1);
   // Popup của extension tự đóng khi hộp chọn file của hệ điều hành mở ra → trong popup chỉ cho dán.
   const inPopup = typeof location !== "undefined" && location.protocol === "chrome-extension:" && location.pathname.endsWith("/popup.html");
 

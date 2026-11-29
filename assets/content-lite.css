@@ -1,0 +1,121 @@
+/* Giao diện của content script NHẸ (entrypoints/content/index.ts): chỉ nút "Tra | Lưu từ" và nút nổi.
+   CSS viết tay, không Tailwind (nhỏ gọn cho mọi trang). Màu lấy từ biến của theme (applyTheme gắn
+   --brand, --brand-hover, --brand-foreground lên .vs-root); giao diện giống hệt bản đầy đủ (content.css). */
+:host {
+  all: initial;
+}
+.vl {
+  --vl-destructive: oklch(0.577 0.245 27.325);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.vl.dark {
+  --vl-destructive: oklch(0.704 0.191 22.216);
+}
+.vl *,
+.vl *::before,
+.vl *::after {
+  box-sizing: border-box;
+}
+.vl button {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.vl [hidden] {
+  display: none !important;
+}
+
+/* Nút đôi "Tra | Lưu từ" */
+.vl-pill {
+  pointer-events: auto;
+  position: fixed;
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--brand, #2563eb);
+  color: var(--brand-foreground, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+.vl-pill button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  line-height: 16px;
+  transition: background-color 0.15s;
+}
+.vl-pill button:hover {
+  background: var(--brand-hover, #1d4ed8);
+}
+.vl-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.vl-sep {
+  width: 1px;
+  margin: 4px 0;
+  background: color-mix(in srgb, var(--brand-foreground, #fff) 30%, transparent);
+}
+
+/* Nút nổi */
+.vl-fab {
+  pointer-events: auto;
+  position: fixed;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--brand, #2563eb) !important;
+  color: var(--brand-foreground, #fff) !important;
+  cursor: grab !important;
+  touch-action: none;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  transition: background-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.vl-fab:hover {
+  background: var(--brand-hover, #1d4ed8) !important;
+}
+.vl-fab:active {
+  transform: scale(0.95);
+}
+.vl-fab.vl-dragging {
+  transform: scale(1.05);
+  cursor: grabbing !important;
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+.vl-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: flex;
+  height: 20px;
+  min-width: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 2px solid var(--vl-bg, #fff);
+  border-radius: 9999px;
+  background: var(--vl-destructive);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl * {
+    transition: none !important;
+  }
+}

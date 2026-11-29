@@ -10,7 +10,7 @@ import { translateTarget } from "../translate-langs";
 import { googleError, recordGoogle } from "./google-usage";
 import { guessSourceLang, hasLetter, needsMeaning, sameLang } from "../speech-lang";
 import { normalize } from "../words";
-import { enqueue, getSettings, getWords, setWords } from "./store";
+import { enqueue, getSettings, getWord, getWords, patchWord } from "./store";
 
 const API = "https://api.mymemory.translated.net/get";
 const memo = new Map<string, Translation>();
@@ -154,7 +154,7 @@ export async function translateText(input: string, opts: { sentence?: boolean; f
 
 /** Dịch và điền nghĩa cho một từ đã lưu (mặc định chỉ điền khi đang trống). */
 export async function fillMeaning(id: string, { overwrite = false } = {}) {
-  const target = (await getWords()).find((w) => w.id === id);
+  const target = await getWord(id);
   if (!target) return { ok: false, error: tr("bg.notFound") };
   if (target.meaning && !overwrite) return { ok: true, meaning: target.meaning, skipped: true };
   if (!hasLetter(target.word)) return { ok: false, error: tr("bg.noMeaning", { word: target.word }) };
@@ -165,26 +165,22 @@ export async function fillMeaning(id: string, { overwrite = false } = {}) {
     if (lang) await setLang(id, target.word, lang);
     return { ok: false, error: same ? tr("bg.sameLang", { word: target.word }) : tr("bg.noMeaning", { word: target.word }) };
   }
-  await enqueue(async () => {
-    const words = await getWords();
-    const w = words.find((x) => x.id === id);
-    if (w && (overwrite || !w.meaning) && w.word.toLowerCase() === target.word.toLowerCase()) {
+  await enqueue(() =>
+    patchWord(id, (w) => {
+      if (!(overwrite || !w.meaning) || w.word.toLowerCase() !== target.word.toLowerCase()) return false;
       Object.assign(w, { meaning, meaningAuto: true, updatedAt: Date.now() }, lang ? { lang } : {});
-      await setWords(words);
-    }
-  });
+    })
+  );
   return { ok: true, meaning };
 }
 
 function setLang(id: string, word: string, lang: string) {
-  return enqueue(async () => {
-    const words = await getWords();
-    const w = words.find((x) => x.id === id);
-    if (w && w.word.toLowerCase() === word.toLowerCase()) {
+  return enqueue(() =>
+    patchWord(id, (w) => {
+      if (w.word.toLowerCase() !== word.toLowerCase()) return false;
       w.lang = lang;
-      await setWords(words);
-    }
-  });
+    })
+  );
 }
 
 /** Dịch lần lượt các từ chưa có nghĩa (tất cả, hoặc trong danh sách ids). */

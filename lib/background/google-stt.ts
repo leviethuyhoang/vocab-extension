@@ -51,3 +51,30 @@ export async function recognizeSpeech({
   const alts = (data?.results ?? []).flatMap((r: { alternatives?: Heard[] }) => r.alternatives ?? []) as Heard[];
   return alts.filter((a) => a.transcript?.trim()).map((a) => ({ transcript: a.transcript.trim(), confidence: a.confidence }));
 }
+
+/**
+ * Nhập bằng giọng nói (ô "Từ mới" / "Nghĩa" trong form thêm từ): nhận diện đoạn ghi âm theo `languageCode`
+ * (vd. "en-US" cho từ tiếng Anh, "vi-VN" cho nghĩa tiếng Việt), trả về câu Google nghe được rõ nhất.
+ */
+export async function dictate({ audio, languageCode, seconds, apiKey }: { audio: string; languageCode: string; seconds: number; apiKey: string }) {
+  if (!apiKey) throw new Error(tr("bg.googleNoKey"));
+  if (!audio || audio.length > MAX_BASE64) throw new Error(tr("bg.sttBadAudio"));
+  const res = await fetch("https://speech.googleapis.com/v1/speech:recognize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey },
+    body: JSON.stringify({
+      config: { encoding: "WEBM_OPUS", languageCode, maxAlternatives: 1, enableAutomaticPunctuation: false },
+      audio: { content: audio },
+    }),
+  });
+  if (!res.ok) {
+    await recordGoogle("stt", 0, false);
+    throw await googleError(res);
+  }
+  await recordGoogle("stt", Math.max(1, Math.ceil(seconds)));
+  const data = await res.json();
+  return ((data?.results ?? []) as { alternatives?: Heard[] }[])
+    .map((r) => r.alternatives?.[0]?.transcript?.trim() || "")
+    .filter(Boolean)
+    .join(" ");
+}

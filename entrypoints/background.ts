@@ -1,7 +1,7 @@
 // Service worker: nơi duy nhất ghi dữ liệu từ vựng; nhận lệnh từ popup, các trang và bảng nổi.
 import { getWords } from "@/lib/background/store";
 import { lookupEntry } from "@/lib/background/dictionary";
-import { recognizeSpeech } from "@/lib/background/google-stt";
+import { dictate, recognizeSpeech } from "@/lib/background/google-stt";
 import { checkGoogle, watchGoogleKey } from "@/lib/background/google-check";
 import { getGoogleUsage, GOOGLE_FREE } from "@/lib/background/google-usage";
 import { findImage, getImageDataUrl, imageMissing, imageUsage, nextImage, removeImage, setImageFromUrl, setUploadedImage } from "@/lib/background/images";
@@ -136,6 +136,13 @@ export default defineBackground(() => {
         apiKey: settings.googleApiKey?.trim() || "",
       });
       return { ok: true, heard };
+    },
+    // Nhập bằng giọng nói trong form thêm từ: nhận diện theo ngôn ngữ của ô (từ tiếng Anh / nghĩa tiếng Việt…)
+    STT_DICTATE: async (m) => {
+      const s = await chrome.storage.local.get("settings");
+      const apiKey = ((s.settings || {}) as { googleApiKey?: string }).googleApiKey?.trim() || "";
+      const text = await dictate({ audio: String(m.audio || ""), languageCode: String(m.lang || "en-US"), seconds: Number(m.seconds) || 1, apiKey });
+      return { ok: true, text };
     },
     // Content script không được gọi chrome.tabs, nên nhờ background mở trang sổ đầy đủ.
     // Content script nhờ mở trang của extension; chỉ cho phép trang sổ / ôn tập.

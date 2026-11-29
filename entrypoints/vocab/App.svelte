@@ -299,6 +299,17 @@
   onMount(() => {
     send({ type: "ENRICH_MISSING" }); // bổ sung phiên âm cho từ cũ
     send({ type: "IMAGE_MISSING" }); // tìm ảnh minh hoạ cho từ cũ (mỗi lần vài từ)
+    // Mở từ popup (vocab.html#mic) để cấp quyền micro một lần cho extension: popup không tự hỏi quyền được.
+    if (location.hash === "#mic") {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          toast.success($t("dictate.granted"));
+        })
+        .catch(() => showError($t("pron.micDenied")));
+      history.replaceState(null, "", location.pathname + location.search);
+    }
     // Phím "/" để nhảy tới ô tìm kiếm.
     const onKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement?.tagName || "").toUpperCase();

@@ -80,3 +80,7 @@ export const wordLang = (w: { word: string; lang?: string }) => w.lang || guessS
 /** Từ chưa có nghĩa và cần dịch (có chữ cái, không phải đã cùng ngôn ngữ với "Dịch sang"). */
 export const needsMeaning = (w: { word: string; meaning?: string; lang?: string }, target: string) =>
   !w.meaning && hasLetter(w.word) && !sameLang(w.lang || guessSourceLang(w.word), target);
+
+/** Mã ngôn ngữ cho nhận diện giọng nói (Google Speech-to-Text / Web Speech API). */
+const STT_LANG: Record<string, string> = { "zh-CN": "cmn-Hans-CN", "zh-TW": "cmn-Hant-TW" };
+export const sttLang = (lang: string) => STT_LANG[lang] || ttsLang(lang);

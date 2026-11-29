@@ -107,3 +107,11 @@ Cấu trúc code, cách lưu dữ liệu và cách từng tính năng hoạt đ�
 - Ảnh minh hoạ: [Wikipedia](https://www.wikipedia.org) và [Openverse](https://openverse.org); nguồn và giấy phép của từng ảnh hiện trong menu ảnh.
 - Dịch: [MyMemory](https://mymemory.translated.net), [Google Cloud Translation](https://cloud.google.com/translate).
 - Icon: [Lucide](https://lucide.dev).
+
+## Giấy phép
+
+[MIT](LICENSE): bạn được tự do dùng, sửa và phân phối lại mã nguồn, kể cả cho mục đích thương mại,
+miễn là giữ lại thông báo bản quyền và giấy phép.
+
+Dữ liệu lấy từ các dịch vụ bên ngoài (định nghĩa Wiktionary, ảnh Wikipedia / Openverse…) có giấy phép riêng
+của từng nguồn, không thuộc giấy phép MIT của mã nguồn.

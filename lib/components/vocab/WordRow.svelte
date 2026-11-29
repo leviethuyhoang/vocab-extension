@@ -9,6 +9,7 @@
   import IconButton from "../IconButton.svelte";
   import ImageMenu from "../ImageMenu.svelte";
   import Highlight from "../Highlight.svelte";
+  import SearchMark from "../SearchMark.svelte";
   import LangBadge from "../LangBadge.svelte";
   import SpeakButton from "../SpeakButton.svelte";
   import PronounceCheck from "../PronounceCheck.svelte";
@@ -29,8 +30,11 @@
     ontag,
     ondelete,
     onerror,
+    query = "",
   }: {
     w: Word;
+    /** Chữ đang tìm: tô sáng phần khớp ở từ, nghĩa, câu ngữ cảnh. */
+    query?: string;
     selected: boolean;
     tagListId: string;
     onselect: (checked: boolean) => void;
@@ -92,7 +96,7 @@
       {#if editing === "word"}
         <input bind:this={input} bind:value={draft} maxlength={MAX_WORD_LEN} class={inputClass} onkeydown={keys} onblur={() => finish(true)} />
       {:else}
-        <button type="button" class={cn("text-[15px] font-bold", editable)} title={$t("vocab.row.clickToEdit")} onclick={() => edit("word")}>{w.word}</button>
+        <button type="button" class={cn("text-[15px] font-bold", editable)} title={$t("vocab.row.clickToEdit")} onclick={() => edit("word")}><SearchMark text={w.word} {query} /></button>
         <LangBadge lang={w.lang} />
         <SpeakButton word={w.word} id={w.id} class="size-7" />
         <!-- Luyện phát âm chấm theo tiếng Anh -->
@@ -114,7 +118,7 @@
         type="button"
         class={cn("text-left", editable, !w.meaning && "text-muted-foreground italic")}
         title={$t("vocab.row.clickToEdit")}
-        onclick={() => edit("meaning")}>{w.meaning || $t("vocab.row.addMeaning")}</button
+        onclick={() => edit("meaning")}>{#if w.meaning}<SearchMark text={w.meaning} {query} />{:else}{$t("vocab.row.addMeaning")}{/if}</button
       >
       {#if !w.meaning}<TranslateButton id={w.id} {onerror} />{:else}
         {#if w.meaningAuto}<AutoBadge />{/if}
@@ -152,7 +156,7 @@
   </Table.Cell>
 
   <Table.Cell class="text-[13px] whitespace-normal text-muted-foreground italic">
-    {#if w.context}<Highlight text={w.context} word={w.word} />{/if}
+    {#if w.context}<Highlight text={w.context} word={w.word} {query} />{/if}
   </Table.Cell>
 
   <Table.Cell class="w-[12%] text-[13px] whitespace-normal">

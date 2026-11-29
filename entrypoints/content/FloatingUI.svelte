@@ -365,7 +365,7 @@
               </div>
               <ul class="scroll-area -mx-1 flex min-h-0 flex-1 flex-col gap-1.5 px-1 pb-2">
                 {#each shown as w (w.id)}
-                  <WordCard {w} ontag={(t) => go(`vocab.html?tag=${encodeURIComponent(t)}`)} onerror={(m) => showToast(m, false)} />
+                  <WordCard {w} {query} ontag={(t) => go(`vocab.html?tag=${encodeURIComponent(t)}`)} onerror={(m) => showToast(m, false)} />
                 {:else}
                   <li class="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center text-sm text-muted-foreground">
                     <BookOpen class="size-8 opacity-40" />

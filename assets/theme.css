@@ -277,6 +277,15 @@
 }
 
 /* Phím trong chữ hướng dẫn: Alt, Shift, Space… */
+/* Phần khớp với ô tìm kiếm (SearchMark, Highlight): nền màu nhấn nhạt + gạch chân, khác màu tô từ trong câu. */
+@utility search-hit {
+	border-radius: 3px;
+	background-color: color-mix(in oklab, var(--brand) 22%, transparent);
+	color: inherit;
+	box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--brand) 70%, transparent);
+	font-style: inherit;
+}
+
 @utility kbd {
 	display: inline-block;
 	padding: 0 5px;

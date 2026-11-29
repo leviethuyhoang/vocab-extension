@@ -99,7 +99,7 @@
 
         <ul class="scroll-area -mx-1 flex min-h-0 flex-1 flex-col gap-1.5 px-1 pb-1">
           {#each shown as w (w.id)}
-            <WordCard {w} ontag={openFull} onerror={(m) => setStatus(m, true)} />
+            <WordCard {w} {query} ontag={openFull} onerror={(m) => setStatus(m, true)} />
           {:else}
             <li class="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center text-sm text-muted-foreground">
               <BookOpen class="size-8 opacity-40" />

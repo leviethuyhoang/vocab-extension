@@ -93,7 +93,7 @@ export function editDistance(a: string, b: string, max = Infinity): number {
 }
 
 /** Gõ sai nhẹ so với chữ `target` (cả chữ, hoặc phần đầu cùng độ dài — đang gõ dở). Trả về số lỗi, hoặc -1. */
-function typo(q: string, target: string, max: number): number {
+export function typo(q: string, target: string, max: number): number {
   if (!max || target.length < 3) return -1;
   const whole = editDistance(q, target, max);
   if (whole <= max) return whole;
@@ -190,4 +190,63 @@ export function searchWords(words: Word[], query: string, tie?: (a: Word, b: Wor
   const kept = strong ? scored.filter((x) => x.s > MEANING_TYPO) : scored;
   kept.sort((a, b) => b.s - a.s || (tie ? tie(a.w, b.w) : 0) || a.i - b.i);
   return kept.map((x) => x.w);
+}
+
+// ---------- Tô sáng chữ khớp trong kết quả ----------
+
+/** Một đoạn [bắt đầu, kết thúc) trong chuỗi gốc. */
+export type Range = [number, number];
+
+/** Bỏ dấu từng ký tự, nhớ vị trí trong chuỗi gốc (để tô đúng "cầu" khi gõ "cau"). */
+function foldWithMap(text: string) {
+  let folded = "";
+  const map: Range[] = []; // vị trí ký tự thứ k của chuỗi đã bỏ dấu → đoạn trong chuỗi gốc
+  let i = 0;
+  for (const ch of text) {
+    const f = /\s/.test(ch) ? " " : ch.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replace(/đ/g, "d");
+    for (const c of f) {
+      folded += c;
+      map.push([i, i + ch.length]);
+    }
+    i += ch.length;
+  }
+  return { folded, map };
+}
+
+/**
+ * Các đoạn trong `text` khớp với chữ tìm `query` (cùng quy tắc với scoreWord): khớp chuỗi đã bỏ dấu;
+ * không có thì chữ trong `text` "gõ sai nhẹ" so với chữ tìm (từ 4 ký tự). "#tag" không tô gì ở đây.
+ */
+export function matchRanges(text: string, query: string): Range[] {
+  const raw = query.trim().toLowerCase();
+  if (!text || !raw || raw.startsWith("#")) return [];
+  const q = fold(raw);
+  if (!q) return [];
+  const { folded, map } = foldWithMap(text);
+  const out: Range[] = [];
+  for (let at = folded.indexOf(q); at >= 0; at = folded.indexOf(q, at + q.length)) {
+    out.push([map[at]![0], map[at + q.length - 1]![1]]);
+  }
+  if (out.length) return out;
+  // Gõ sai: tô cả chữ được coi là khớp.
+  const max = maxTypos(q.length);
+  if (!max) return [];
+  for (const m of text.matchAll(/[\p{L}\p{N}']+/gu)) {
+    if (typo(q, fold(m[0]), max) >= 0) out.push([m.index!, m.index! + m[0].length]);
+  }
+  return out;
+}
+
+/** Cắt `text` thành các đoạn có / không thuộc mỗi nhóm đoạn tô (vd. [chữ tìm, từ trong câu ngữ cảnh]). */
+export function splitByRanges(text: string, groups: Range[][]): { text: string; hits: boolean[] }[] {
+  const cuts = new Set([0, text.length]);
+  for (const g of groups) for (const [a, b] of g) cuts.add(a).add(b);
+  const points = [...cuts].filter((x) => x >= 0 && x <= text.length).sort((a, b) => a - b);
+  const parts: { text: string; hits: boolean[] }[] = [];
+  for (let k = 0; k + 1 < points.length; k++) {
+    const [a, b] = [points[k]!, points[k + 1]!];
+    if (a === b) continue;
+    parts.push({ text: text.slice(a, b), hits: groups.map((g) => g.some(([x, y]) => x <= a && b <= y)) });
+  }
+  return parts;
 }

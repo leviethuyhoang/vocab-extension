@@ -538,6 +538,7 @@
             {#each rows as w (w.id)}
               <WordRow
                 {w}
+                query={f.q}
                 {tagListId}
                 selected={selected.has(w.id)}
                 onselect={(on) => (on ? selected.add(w.id) : selected.delete(w.id))}

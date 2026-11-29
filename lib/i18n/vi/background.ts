@@ -17,10 +17,10 @@ export default {
   "bg.ttsError": "Giọng máy lỗi: {error}",
   "bg.noDictWord": "từ điển không có từ này",
   "bg.dictOffline": "không tra được từ điển, có thể do mất mạng",
-  "bg.recordingFailed": "không phát được file ghi âm: {error}",
-  "bg.noRecording": "từ điển không có file ghi âm cho từ này",
+  "bg.recordingFailed": "không phát được giọng người thật: {error}",
+  "bg.noRecording": "từ điển không có giọng người thật cho từ này",
   "bg.dictError": "Từ điển lỗi {status}",
-  "bg.audioTimeout": "tải file ghi âm quá lâu",
+  "bg.audioTimeout": "tải giọng người thật quá lâu",
   "bg.noVoice": "Máy chưa có giọng đọc {lang}. Hãy chọn giọng Google trong Cài đặt → Giọng đọc, hoặc cài thêm giọng {lang} cho hệ điều hành",
 
   "bg.timeout": "quá thời gian chờ",

@@ -19,10 +19,10 @@ export default {
   "bg.ttsError": "Synthetic voice error: {error}",
   "bg.noDictWord": "the dictionary doesn't have this word",
   "bg.dictOffline": "couldn't reach the dictionary, you may be offline",
-  "bg.recordingFailed": "couldn't play the recording: {error}",
-  "bg.noRecording": "the dictionary has no recording for this word",
+  "bg.recordingFailed": "couldn't play the human voice: {error}",
+  "bg.noRecording": "the dictionary has no human voice for this word",
   "bg.dictError": "Dictionary error {status}",
-  "bg.audioTimeout": "the recording took too long to load",
+  "bg.audioTimeout": "the human voice took too long to load",
 "bg.noVoice": "This device has no {lang} voice. Choose the Google voice in Settings → Voice, or install a {lang} voice in your operating system",
 
   "bg.timeout": "timed out",

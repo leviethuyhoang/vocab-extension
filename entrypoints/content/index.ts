@@ -6,7 +6,7 @@
 // nạp khi người dùng thật sự cần; khi đó script nhẹ gỡ giao diện của mình và trao lại việc đang làm dở.
 // Nhờ vậy mỗi trang chỉ tốn vài KB thay vì ~400 KB JS và không phải đọc cả sổ từ vựng.
 import "@/assets/content-lite.css";
-import { readSelection, type Selected } from "@/lib/content/selection";
+import { fitsAutoLookup, pillPosition, readSelection, selectionForMessage, type Selected } from "@/lib/content/selection";
 import { bringToFront, setupTopLayer } from "@/lib/content/top-layer";
 import { applyTheme, THEMES } from "@/lib/theme";
 import type { ResolvedTheme, Settings } from "@/lib/types";
@@ -155,14 +155,15 @@ export default defineContentScript({
         if (settings.showButton === false) return;
         const sel = readSelection(host);
         if (!sel || (sel.rect.width === 0 && sel.rect.height === 0)) return hidePill();
-        if (settings.lookupAuto === true && sel.word.split(" ").length <= 4 && sel.word.length <= 40) {
+        if (settings.lookupAuto === true && fitsAutoLookup(sel)) {
           hidePill();
           return void handoff({ type: "lookup", sel });
         }
         pending = sel;
         pill.hidden = false;
-        pill.style.left = `${Math.max(4, Math.min(sel.rect.right, innerWidth - 150))}px`;
-        pill.style.top = `${Math.max(4, sel.rect.bottom + 34 > innerHeight ? sel.rect.top - 32 : sel.rect.bottom + 6)}px`;
+        const pos = pillPosition(sel.rect);
+        pill.style.left = `${pos.left}px`;
+        pill.style.top = `${pos.top}px`;
         bringToFront(host!);
       }, 10);
     });
@@ -207,13 +208,8 @@ export default defineContentScript({
 
     // ---------- Lệnh từ background ----------
     function onMessage(msg: { type?: string; text?: string; ok?: boolean }, _sender: unknown, sendResponse: (r: unknown) => void) {
-      if (msg?.type === "GET_SELECTION") {
-        const sel = readSelection(host);
-        if (sel) {
-          const { rect: _rect, ...rest } = sel;
-          sendResponse(rest);
-        } else sendResponse(null);
-      } else if (msg?.type === "SHOW_TOAST") {
+      if (msg?.type === "GET_SELECTION") sendResponse(selectionForMessage(host));
+      else if (msg?.type === "SHOW_TOAST") {
         handoff({ type: "toast", text: String(msg.text || ""), ok: msg.ok !== false });
       }
       return false;

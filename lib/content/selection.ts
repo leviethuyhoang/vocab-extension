@@ -46,3 +46,22 @@ export function readSelection(ownHost?: Element | null): Selected | null {
     rect: sel.getRangeAt(0).getBoundingClientRect(),
   };
 }
+
+/** Trả lời background khi cần chữ đang bôi đen (menu chuột phải, phím tắt): bỏ toạ độ, giữ chữ + ngữ cảnh. */
+export function selectionForMessage(host: HTMLElement | null) {
+  const sel = readSelection(host);
+  if (!sel) return null;
+  const { rect: _rect, ...rest } = sel;
+  return rest;
+}
+
+/** Cài đặt "Bôi đen là mở luôn thẻ tra từ" chỉ áp dụng cho từ / cụm ngắn. */
+export const fitsAutoLookup = (sel: Selected) => sel.word.split(" ").length <= 4 && sel.word.length <= 40;
+
+/** Chỗ đặt nút "Tra | Lưu từ": ngay dưới chữ bôi đen, sát đáy màn hình thì lên trên. */
+export function pillPosition(rect: DOMRect) {
+  return {
+    left: Math.max(4, Math.min(rect.right, innerWidth - 150)),
+    top: Math.max(4, rect.bottom + 34 > innerHeight ? rect.top - 32 : rect.bottom + 6),
+  };
+}

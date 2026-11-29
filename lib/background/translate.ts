@@ -8,7 +8,7 @@ import { googleReady } from "./google-check";
 import { tr } from "@/lib/i18n/bg";
 import { translateTarget } from "../translate-langs";
 import { googleError, recordGoogle } from "./google-usage";
-import { guessSourceLang, hasLetter, needsMeaning, sameLang } from "../speech-lang";
+import { guessSourceLang, hasLetter, needsMeaning, sameLang } from "../lang";
 import { normalize } from "../words";
 import { enqueue, getSettings, getWord, getWords, patchWord } from "./store";
 

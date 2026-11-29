@@ -7,7 +7,8 @@
 // File âm thanh phát trong "offscreen document" (entrypoints/offscreen), vì service worker không có
 // thẻ <audio>, còn phát ngay trên trang web thì có thể bị chính sách bảo mật (CSP) của trang chặn.
 import { currentLocale, tr } from "@/lib/i18n/bg";
-import { detectLang, googleVoice, ttsLang } from "@/lib/speech-lang";
+import { detectLang } from "@/lib/lang";
+import { googleVoice, ttsLang } from "@/lib/speech-lang";
 import { languageName } from "@/lib/translate-langs";
 import type { Accent, Dict } from "../types";
 import { looksEnglish, normalize } from "../words";

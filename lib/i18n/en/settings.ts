@@ -113,8 +113,6 @@ export default {
   "settings.readGoogle": "\"{word}\": Google voice",
   "google.translate": "Translation",
   "google.tts": "Voice",
-  "google.translateOk": "Translation: working (\"hello\" → \"{result}\")",
-  "google.ttsOk": "Voice: working",
   "google.manage": "Manage",
   "google.usageShort": "This month: translated {translate} · spoken {tts} characters",
   "google.usageOf": "{used} / {max} free characters",

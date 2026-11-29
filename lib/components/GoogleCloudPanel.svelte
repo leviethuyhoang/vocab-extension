@@ -15,8 +15,7 @@
   import { Input } from "@/lib/components/ui/input";
   import { Label } from "@/lib/components/ui/label";
   import { fmt, t } from "@/lib/i18n";
-  import { GOOGLE_APIS, keySig, type GoogleApi } from "@/lib/google-check";
-  import type { MessageKey } from "@/lib/i18n/core";
+  import { API_FEATURE, GOOGLE_APIS, keySig } from "@/lib/google-check";
   import { send } from "@/lib/messages";
   import GoogleCheckList from "./GoogleCheckList.svelte";
   import { googleApis, googleCheck, settings, updateSettings } from "@/lib/stores";
@@ -53,8 +52,6 @@
   const okCount = $derived(current ? GOOGLE_APIS.filter((a) => $googleApis[a] === "ok").length : 0);
   const allInvalid = $derived(!!current && GOOGLE_APIS.every((a) => current!.results[a].code === "invalidKey"));
   const missing = $derived(GOOGLE_APIS.filter((a) => $googleApis[a] === "fail"));
-  // Tên tính năng của từng API (dùng cho popup).
-  const FEATURE: Record<GoogleApi, MessageKey> = { translate: "google.feature.translate", tts: "google.feature.tts", stt: "google.feature.stt" };
 
   // ---------- Mức dùng trong tháng ----------
   type Usage = { month: string; translate: number; tts: number; stt: number; calls: number; errors: number };
@@ -107,7 +104,7 @@
   {#if missing.length}
     <p class="flex items-start gap-1.5 text-xs text-warning">
       <CircleAlert class="mt-px size-3.5 shrink-0" />
-      {$t("google.popupMissing", { list: missing.map((a) => $t(FEATURE[a])).join(", ") })}
+      {$t("google.popupMissing", { list: missing.map((a) => $t(API_FEATURE[a])).join(", ") })}
     </p>
   {/if}
   {#if usage && s.googleApiKey}

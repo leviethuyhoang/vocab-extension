@@ -34,7 +34,7 @@
   import { Button } from "@/lib/components/ui/button";
   import { Input } from "@/lib/components/ui/input";
   import * as Tooltip from "@/lib/components/ui/tooltip";
-  import { readSelection, type Selected } from "@/lib/content/selection";
+  import { fitsAutoLookup, pillPosition, readSelection, type Selected } from "@/lib/content/selection";
   import { openPage, send } from "@/lib/messages";
   import { settings, updateSettings, words } from "@/lib/stores";
   import { srsIsDue } from "@/lib/srs";
@@ -120,13 +120,10 @@
       if (!showButton) return;
       const data = readSelection(host);
       if (!data || (data.rect.width === 0 && data.rect.height === 0)) return (pending = null);
-      if (lookupAuto && data.word.split(" ").length <= 4 && data.word.length <= 40) return openLookup(data);
+      if (lookupAuto && fitsAutoLookup(data)) return openLookup(data);
       pending = data;
       bringToFront(host);
-      selPos = {
-        left: Math.max(4, Math.min(data.rect.right, window.innerWidth - 150)),
-        top: Math.max(4, data.rect.bottom + 34 > window.innerHeight ? data.rect.top - 32 : data.rect.bottom + 6),
-      };
+      selPos = pillPosition(data.rect);
     }, 10);
   }
 

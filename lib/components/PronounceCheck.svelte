@@ -11,6 +11,7 @@
   import Mic from "@lucide/svelte/icons/mic";
   import Square from "@lucide/svelte/icons/square";
   import { onDestroy } from "svelte";
+  import { MicError, openMic, recordClip } from "@/lib/mic";
   import * as Popover from "@/lib/components/ui/popover";
   import { Button, buttonVariants } from "@/lib/components/ui/button";
   import { t } from "@/lib/i18n";
@@ -38,13 +39,8 @@
   let left = $state(0); // giây còn lại
   let open = $state(false);
 
-  let recorder: MediaRecorder | null = null;
-  let stream: MediaStream | null = null;
-  let audioCtx: AudioContext | null = null;
-  let raf = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopFn: (() => void) | null = null;
   let tick: ReturnType<typeof setInterval> | undefined;
-  let startedAt = 0;
 
   // Đổi từ (sang thẻ khác) thì xoá kết quả cũ.
   $effect(() => {
@@ -90,71 +86,38 @@
     return { verdict: best.score >= 0.75 ? "close" : "wrong", heard: best.text };
   }
 
-  // ---------- Ghi âm ----------
-  function cleanup() {
-    clearTimeout(timer);
-    clearInterval(tick);
-    cancelAnimationFrame(raf);
-    stream?.getTracks().forEach((tr) => tr.stop());
-    audioCtx?.close().catch(() => {});
-    stream = null;
-    audioCtx = null;
-    level = 0;
-  }
+  // ---------- Ghi âm (lib/mic.ts: micro, âm lượng, tự dừng khi ngừng nói) ----------
   onDestroy(() => {
-    if (recorder?.state === "recording") recorder.stop();
-    cleanup();
+    stopFn?.();
+    clearInterval(tick);
   });
 
   async function start() {
     error = "";
     result = null;
+    let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await openMic();
     } catch (e) {
-      const denied = /NotAllowed|Permission/i.test(String((e as Error)?.name || e));
-      error = denied ? $t("pron.micDenied") : $t("pron.micMissing");
+      error = e instanceof MicError && e.kind === "denied" ? $t("pron.micDenied") : $t("pron.micMissing");
       return;
     }
-    // Thanh âm lượng
-    audioCtx = new AudioContext();
-    const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 512;
-    audioCtx.createMediaStreamSource(stream).connect(analyser);
-    const buf = new Uint8Array(analyser.fftSize);
-    const loop = () => {
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (const v of buf) sum += ((v - 128) / 128) ** 2;
-      level = Math.min(1, Math.sqrt(sum / buf.length) * 4);
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
-
-    const chunks: Blob[] = [];
-    recorder = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
-    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    recorder.onstop = () => analyze(new Blob(chunks, { type: "audio/webm" }), (Date.now() - startedAt) / 1000);
-    recorder.start();
-    startedAt = Date.now();
+    const startedAt = Date.now();
+    const { stop, done } = recordClip(stream, { maxMs: MAX_MS, silenceMs: $settings.sttSilence ?? 1300, onLevel: (l) => (level = l) });
+    stopFn = stop;
     phase = "recording";
     left = Math.ceil(MAX_MS / 1000);
     tick = setInterval(() => (left = Math.max(0, Math.ceil((MAX_MS - (Date.now() - startedAt)) / 1000))), 200);
-    timer = setTimeout(stop, MAX_MS);
+    const clip = await done;
+    stopFn = null;
+    clearInterval(tick);
+    analyze(clip.audio, clip.seconds);
   }
 
-  function stop() {
-    if (recorder?.state === "recording") recorder.stop();
-    cleanup();
-  }
+  const stop = () => stopFn?.();
 
-  async function analyze(blob: Blob, seconds: number) {
+  async function analyze(audio: string, seconds: number) {
     phase = "analyzing";
-    const audio = await new Promise<string>((resolve) => {
-      const r = new FileReader();
-      r.onload = () => resolve(String(r.result).split(",")[1] || "");
-      r.readAsDataURL(blob);
-    });
     const res = await send<{ ok: boolean; heard?: { transcript: string }[]; error?: string }>({ type: "STT_RECOGNIZE", audio, word, seconds });
     phase = "idle";
     if (!res.ok) error = res.error || $t("common.unknownError");

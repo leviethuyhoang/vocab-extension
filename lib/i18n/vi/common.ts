@@ -34,7 +34,6 @@ export default {
   "common.unknownError": "lỗi không rõ",
   "common.openFull": "Mở sổ đầy đủ",
   "common.review": "Ôn tập",
-  "common.close": "Đóng",
   "common.closeEsc": "Đóng (Esc)",
   "common.search": "Tìm trong sổ",
   "common.searchPlaceholder": "Tìm từ, nghĩa hoặc #tag…",

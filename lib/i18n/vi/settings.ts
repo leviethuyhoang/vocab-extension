@@ -110,8 +110,6 @@ export default {
   "settings.readGoogle": "\"{word}\": giọng Google",
   "google.translate": "Dịch",
   "google.tts": "Giọng đọc",
-  "google.translateOk": "Dịch: hoạt động (\"hello\" → \"{result}\")",
-  "google.ttsOk": "Giọng đọc: hoạt động",
   "google.manage": "Quản lý",
   "google.usageShort": "Tháng này: dịch {translate} · đọc {tts} ký tự",
   "google.usageOf": "{used} / {max} ký tự miễn phí",

@@ -4,7 +4,7 @@
 // Chạy trong cùng "isolated world" với content script nên dùng được chrome.* như content script.
 import css from "@/assets/content.css?inline";
 import { mount } from "svelte";
-import { readSelection } from "@/lib/content/selection";
+import { selectionForMessage } from "@/lib/content/selection";
 import { setupTopLayer } from "@/lib/content/top-layer";
 import FloatingUI, { type InitialAction } from "./content/FloatingUI.svelte";
 
@@ -46,13 +46,8 @@ export default defineUnlistedScript(() => {
 
     // Lệnh từ background: lấy chữ đang bôi đen (menu chuột phải, phím tắt), hiện thông báo.
     chrome.runtime.onMessage.addListener((msg: { type?: string; text?: string; ok?: boolean }, _sender, sendResponse) => {
-      if (msg?.type === "GET_SELECTION") {
-        const data = readSelection(host);
-        if (data) {
-          const { rect: _rect, ...rest } = data;
-          sendResponse(rest);
-        } else sendResponse(null);
-      } else if (msg?.type === "SHOW_TOAST") {
+      if (msg?.type === "GET_SELECTION") sendResponse(selectionForMessage(host));
+      else if (msg?.type === "SHOW_TOAST") {
         showToast?.(String(msg.text || ""), msg.ok !== false);
       }
       return false;

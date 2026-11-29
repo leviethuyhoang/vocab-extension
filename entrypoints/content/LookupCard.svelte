@@ -16,7 +16,7 @@
   import { locale, LOCALES, t, type MessageKey } from "@/lib/i18n";
   import { openPage, send } from "@/lib/messages";
   import { settings, updateSettings } from "@/lib/stores";
-  import { guessSourceLang } from "@/lib/speech-lang";
+  import { guessSourceLang } from "@/lib/lang";
   import { languageName, translateTarget } from "@/lib/translate-langs";
   import type { Sense, Word } from "@/lib/types";
   import { cn } from "@/lib/utils";

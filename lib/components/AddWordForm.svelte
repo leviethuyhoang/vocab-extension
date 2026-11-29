@@ -86,35 +86,51 @@
   }
 </script>
 
+<!-- Ô "Từ" và ô "Nghĩa" (kèm nút micro) dùng chung cho 2 bố cục; chỉ khác kích thước. -->
+{#snippet wordField(wrapClass: string, inputClass: string, micClass: string, placeholder: string)}
+  <div class={cn("relative", wrapClass)}>
+    <Input
+      bind:ref={wordInput}
+      bind:value={s.word}
+      oninput={() => s.wordChanged()}
+      {placeholder}
+      aria-label={$t("add.word")}
+      maxlength={MAX_WORD_LEN}
+      required
+      class={inputClass}
+    />
+    <DictateButton
+      lang={wordLang}
+      label={$t("dictate.word")}
+      onresult={(x) => heardWord(x, true)}
+      oninterim={(x) => heardWord(x, false)}
+      onerror={dictateError}
+      class={micClass}
+    />
+  </div>
+{/snippet}
+
+{#snippet meaningField(wrapClass: string, inputClass: string, micClass: string, placeholder: string)}
+  <div class={cn("relative", wrapClass)}>
+    <Input
+      bind:ref={meaningInput}
+      bind:value={s.meaning}
+      oninput={() => s.meaningEdited()}
+      placeholder={s.pending ? $t("add.translating") : placeholder}
+      aria-label={$t("add.meaning")}
+      class={cn(inputClass, s.auto && "bg-brand-soft italic")}
+      title={s.auto ? $t("auto.meaningHint") : undefined}
+    />
+    <DictateButton lang={meaningLang} label={$t("dictate.meaning")} onresult={heardMeaning} oninterim={heardMeaning} onerror={dictateError} class={micClass} />
+  </div>
+{/snippet}
+
 {#if layout === "compact"}
-  <!-- Popup: 2 hàng gọn (từ + nghĩa / tag + nút), ô cao 32px, chữ 14px -->
+  <!-- Popup / bảng nổi: 2 hàng gọn (từ + nghĩa / tag + nút), ô cao 32px, chữ 14px -->
   <form class="flex flex-col gap-2" autocomplete="off" onsubmit={submit}>
     <div class="grid grid-cols-2 gap-2">
-      <div class="relative">
-      <Input
-        bind:ref={wordInput}
-        bind:value={s.word}
-        oninput={() => s.wordChanged()}
-        placeholder={$t("add.wordPlaceholder")}
-        aria-label={$t("add.word")}
-        maxlength={MAX_WORD_LEN}
-        required
-        class="h-8 pr-8 text-sm"
-      />
-      <DictateButton lang={wordLang} label={$t("dictate.word")} onresult={(x) => heardWord(x, true)} oninterim={(x) => heardWord(x, false)} onerror={dictateError} />
-      </div>
-      <div class="relative">
-      <Input
-        bind:ref={meaningInput}
-        bind:value={s.meaning}
-        oninput={() => s.meaningEdited()}
-        placeholder={s.pending ? $t("add.translating") : $t("add.meaning")}
-        aria-label={$t("add.meaning")}
-        class={cn("h-8 pr-8 text-sm", s.auto && "bg-brand-soft italic")}
-        title={s.auto ? $t("auto.meaningHint") : undefined}
-      />
-      <DictateButton lang={meaningLang} label={$t("dictate.meaning")} onresult={heardMeaning} oninterim={heardMeaning} onerror={dictateError} />
-      </div>
+      {@render wordField("", "h-8 pr-8 text-sm", "", $t("add.wordPlaceholder"))}
+      {@render meaningField("", "h-8 pr-8 text-sm", "", $t("add.meaning"))}
     </div>
     <div class="flex gap-2">
       <Input bind:value={tags} list={listId} placeholder={$t("add.tagsPlaceholder")} aria-label={$t("add.tags")} class="h-8 flex-1 text-sm" />
@@ -125,32 +141,10 @@
     </datalist>
   </form>
 {:else}
+  <!-- Trang sổ: một hàng -->
   <form class="flex flex-wrap gap-2" autocomplete="off" onsubmit={submit}>
-    <div class="relative min-w-48 flex-1">
-    <Input
-      bind:ref={wordInput}
-      bind:value={s.word}
-      oninput={() => s.wordChanged()}
-      placeholder={$t("add.wordPlaceholderLong")}
-      aria-label={$t("add.word")}
-      maxlength={MAX_WORD_LEN}
-      required
-      class="pr-9 text-sm"
-    />
-    <DictateButton lang={wordLang} label={$t("dictate.word")} onresult={(x) => heardWord(x, true)} oninterim={(x) => heardWord(x, false)} onerror={dictateError} class="right-1.5" />
-    </div>
-    <div class="relative min-w-48 flex-1">
-    <Input
-      bind:ref={meaningInput}
-      bind:value={s.meaning}
-      oninput={() => s.meaningEdited()}
-      placeholder={s.pending ? $t("add.translating") : $t("add.meaningOptional")}
-      aria-label={$t("add.meaning")}
-      class={cn("pr-9 text-sm", s.auto && "bg-brand-soft italic")}
-      title={s.auto ? $t("auto.meaningHint") : undefined}
-    />
-    <DictateButton lang={meaningLang} label={$t("dictate.meaning")} onresult={heardMeaning} oninterim={heardMeaning} onerror={dictateError} class="right-1.5" />
-    </div>
+    {@render wordField("min-w-48 flex-1", "pr-9 text-sm", "right-1.5", $t("add.wordPlaceholderLong"))}
+    {@render meaningField("min-w-48 flex-1", "pr-9 text-sm", "right-1.5", $t("add.meaningOptional"))}
     <Input bind:value={tags} list={listId} placeholder={$t("add.tagsPlaceholderLong")} aria-label={$t("add.tags")} class="w-52 text-sm" />
     <Button type="submit"><Plus /> {$t("add.submitLong")}</Button>
     <datalist id={listId}>

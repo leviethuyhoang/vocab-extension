@@ -5,14 +5,13 @@
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import ExternalLink from "@lucide/svelte/icons/external-link";
-  import { API_INFO, FIX_LABEL, GOOGLE_APIS, fixUrl, type GoogleApi, type GoogleCheck } from "@/lib/google-check";
+  import { API_FEATURE, API_INFO, FIX_LABEL, GOOGLE_APIS, fixUrl, type GoogleCheck } from "@/lib/google-check";
   import { t } from "@/lib/i18n";
   import type { MessageKey } from "@/lib/i18n/core";
   import { cn } from "@/lib/utils";
 
   let { check }: { check: GoogleCheck } = $props();
 
-  const FEATURE: Record<GoogleApi, MessageKey> = { translate: "google.feature.translate", tts: "google.feature.tts", stt: "google.feature.stt" };
   const allInvalid = $derived(GOOGLE_APIS.every((a) => check.results[a].code === "invalidKey"));
   // Lỗi mạng / hết hạn mức tạm thời: không coi là thiếu API.
   const soft = (code: string) => code === "error" || code === "quota";
@@ -35,7 +34,7 @@
           <CircleAlert class={cn("mt-0.5 size-4 shrink-0", soft(r.code) ? "text-muted-foreground" : "text-warning")} />
         {/if}
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-sm font-medium">{$t(FEATURE[api])} <span class="text-xs font-normal text-muted-foreground">· {API_INFO[api].name}</span></span>
+          <span class="text-sm font-medium">{$t(API_FEATURE[api])} <span class="text-xs font-normal text-muted-foreground">· {API_INFO[api].name}</span></span>
           <span class={cn("text-xs", r.code === "ok" || soft(r.code) ? "text-muted-foreground" : "text-foreground")}>
             {r.code === "error" ? $t("google.code.error", { message: r.message || "" }) : $t(`google.code.${r.code}` as MessageKey)}
           </span>

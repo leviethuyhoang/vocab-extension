@@ -56,7 +56,7 @@
   } from "@/lib/vocab/filters.svelte";
 
   import { fmt, locale, LOCALES, t } from "@/lib/i18n";
-  import { needsMeaning } from "@/lib/speech-lang";
+  import { needsMeaning } from "@/lib/lang";
   import { allTags, exportCsv, exportJson, hasTag, phoneticOf, sanitizeTags, tagName } from "@/lib/words";
   import { cn } from "@/lib/utils";
 

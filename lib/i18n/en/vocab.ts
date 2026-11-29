@@ -28,8 +28,6 @@ export default {
   "vocab.filter.meaningReset": "Clear meaning filter",
   "vocab.filter.date": "Date saved",
   "vocab.filter.dateReset": "Clear date filter",
-  "vocab.filter.from": "from",
-  "vocab.filter.to": "to",
   "vocab.filter.fromDate": "From date",
   "vocab.filter.toDate": "To date",
   "vocab.filter.pickDates": "Pick on calendar",

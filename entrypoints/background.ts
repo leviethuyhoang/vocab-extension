@@ -1,5 +1,5 @@
 // Service worker: nơi duy nhất ghi dữ liệu từ vựng; nhận lệnh từ popup, các trang và bảng nổi.
-import { getWords } from "@/lib/background/store";
+import { getSettings, getWords } from "@/lib/background/store";
 import { lookupEntry } from "@/lib/background/dictionary";
 import { dictate, recognizeSpeech } from "@/lib/background/google-stt";
 import { checkGoogle, watchGoogleKey } from "@/lib/background/google-check";
@@ -82,7 +82,10 @@ export default defineBackground(() => {
 
   // ---------- Lệnh từ popup, các trang và bảng nổi ----------
   type Msg = Record<string, any>;
+  const googleKey = async () => (await getSettings()).googleApiKey?.trim() || "";
+
   const handlers: Record<string, (msg: Msg) => Promise<unknown>> = {
+    // ---------- Sổ từ vựng (lib/background/vocab.ts) ----------
     SAVE_WORD: (m) => saveWord(m.data),
     UPDATE_WORD: (m) => updateWord(m.id, m.changes || {}),
     DELETE_WORD: (m) => deleteWords([m.id]),
@@ -93,13 +96,20 @@ export default defineBackground(() => {
     TAG_RENAME: (m) => renameTag(m),
     TAG_DELETE: (m) => deleteTag(m),
     REVIEW_RESULT: (m) => reviewResult(m),
+
+    // ---------- Phát âm, từ điển ----------
     SPEAK: (m) => speakWord(m),
     ENRICH_MISSING: () => enrichMissing(),
+
+    // ---------- Dịch (lib/background/translate.ts) ----------
     // Có id: dịch và điền nghĩa cho từ đã lưu. Có text: chỉ dịch thử (gợi ý trong ô nhập).
     TRANSLATE: (m) =>
       m.id ? fillMeaning(m.id, { overwrite: !!m.overwrite }) : translateText(m.text || "").then((meaning) => ({ ok: true, meaning })),
     TRANSLATE_MISSING: (m) => translateMissing(m),
-    // Thẻ tra từ khi bôi đen: định nghĩa tiếng Anh (Free Dictionary API) + từ đã có trong sổ chưa
+    TRANSLATE_TEST: (m) => testTranslate(m.provider, m.apiKey),
+
+    // ---------- Thẻ tra từ khi bôi đen ----------
+    // Định nghĩa tiếng Anh (Free Dictionary API) + từ đã có trong sổ chưa.
     LOOKUP: async (m) => {
       const word = String(m.word || "").trim();
       const [{ dict, senses }, words] = await Promise.all([lookupEntry(word).catch(() => ({ dict: null, senses: [] })), getWords()]);
@@ -112,43 +122,38 @@ export default defineBackground(() => {
         saved: saved ? { id: saved.id, meaning: saved.meaning, meaningAuto: !!saved.meaningAuto } : null,
       };
     },
-    // Bản dịch cho thẻ tra từ (theo "Dịch sang" + dịch vụ dịch đang chọn): nghĩa của từ + câu định nghĩa
+    // Bản dịch (theo "Dịch sang"): nghĩa của từ + câu định nghĩa. Từ tiếng khác: trả về ngôn ngữ gốc `from`.
     LOOKUP_TRANSLATE: async (m) => {
-      // Từ tiếng khác (vd. tiếng Nhật): dịch vụ dịch tự nhận diện, trả về ngôn ngữ gốc `from`.
       const [word, definition] = await Promise.all([
         translateDetailed(String(m.word || ""), { context: String(m.context || "") }),
         m.definition ? translateText(String(m.definition), { sentence: true, from: "en" }) : Promise.resolve(""),
       ]);
       return { ok: true, meaning: word.text, definition, from: word.from, same: !!word.same };
     },
-    TRANSLATE_TEST: (m) => testTranslate(m.provider, m.apiKey),
-    // Google Cloud: kiểm tra key cho từng dịch vụ + bộ đếm mức dùng trong tháng
-    // Kiểm tra Google API key với cả 3 API (Dịch, Giọng đọc, Luyện phát âm); kết quả cũng lưu vào storage.
+
+    // ---------- Google Cloud (API key của người dùng) ----------
+    // Kiểm tra key với cả 3 API (Dịch, Giọng đọc, Luyện phát âm); kết quả cũng lưu vào storage.
     GOOGLE_CHECK: async (m) => ({ ok: true, check: await checkGoogle(m.apiKey ? String(m.apiKey) : undefined) }),
     GOOGLE_USAGE: async () => ({ ok: true, usage: await getGoogleUsage(), free: GOOGLE_FREE }),
-    // Luyện phát âm: nhận diện đoạn ghi âm (base64 WebM/Opus) bằng Google Speech-to-Text
+    // Luyện phát âm: nhận diện đoạn ghi âm (base64 WebM/Opus) và trả về các cách Google nghe được.
     STT_RECOGNIZE: async (m) => {
-      const s = await chrome.storage.local.get("settings");
-      const settings = (s.settings || {}) as { googleApiKey?: string; accent?: string };
+      const s = await getSettings();
       const heard = await recognizeSpeech({
         audio: String(m.audio || ""),
         word: String(m.word || ""),
-        accent: settings.accent === "uk" ? "uk" : "us",
+        accent: s.accent === "uk" ? "uk" : "us",
         seconds: Number(m.seconds) || 1,
-        apiKey: settings.googleApiKey?.trim() || "",
+        apiKey: s.googleApiKey?.trim() || "",
       });
       return { ok: true, heard };
     },
-    // Nhập bằng giọng nói trong form thêm từ: nhận diện theo ngôn ngữ của ô (từ tiếng Anh / nghĩa tiếng Việt…)
+    // Nhập bằng giọng nói trong form thêm từ: nhận diện theo ngôn ngữ của ô (từ tiếng Anh / nghĩa tiếng Việt…).
     STT_DICTATE: async (m) => {
-      const s = await chrome.storage.local.get("settings");
-      const apiKey = ((s.settings || {}) as { googleApiKey?: string }).googleApiKey?.trim() || "";
-      const text = await dictate({ audio: String(m.audio || ""), languageCode: String(m.lang || "en-US"), seconds: Number(m.seconds) || 1, apiKey });
+      const text = await dictate({ audio: String(m.audio || ""), languageCode: String(m.lang || "en-US"), seconds: Number(m.seconds) || 1, apiKey: await googleKey() });
       return { ok: true, text };
     },
-    // Content script không được gọi chrome.tabs, nên nhờ background mở trang sổ đầy đủ.
-    // Content script nhờ mở trang của extension; chỉ cho phép trang sổ / ôn tập.
-    // Ảnh minh hoạ (lib/background/images.ts)
+
+    // ---------- Ảnh minh hoạ (lib/background/images.ts) ----------
     GET_IMAGE: (m) => getImageDataUrl(m.id).then((dataUrl) => ({ ok: !!dataUrl, dataUrl })),
     IMAGE_FIND: (m) => findImage(m.id, { force: true }),
     IMAGE_NEXT: (m) => nextImage(m.id),
@@ -157,6 +162,9 @@ export default defineBackground(() => {
     IMAGE_URL: (m) => setImageFromUrl(m.id, String(m.url || "")),
     IMAGE_MISSING: () => imageMissing(),
     IMAGE_USAGE: () => imageUsage().then((u) => ({ ok: true, ...u })),
+
+    // ---------- Mở trang ----------
+    // Content script không được gọi chrome.tabs nên nhờ background mở; chỉ cho phép trang sổ / ôn tập.
     OPEN_FULL: (m) => {
       const path = typeof m.path === "string" && /^(vocab|review)\.html([?#].*)?$/.test(m.path) ? m.path : "vocab.html";
       return chrome.tabs.create({ url: chrome.runtime.getURL(path) }).then(() => ({ ok: true }));

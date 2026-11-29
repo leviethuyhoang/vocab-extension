@@ -3,7 +3,7 @@ import { autoImageOn, findImage } from "./images";
 import { tr } from "@/lib/i18n/bg";
 import { isRating, srsNext } from "../srs";
 import type { Rating, SaveData, Word } from "../types";
-import { guessSourceLang, hasLetter } from "../speech-lang";
+import { guessSourceLang, hasLetter } from "../lang";
 import { MAX_WORD_LEN, normalize, sanitizeTags } from "../words";
 import { enrichWord } from "./dictionary";
 import { enqueue, getWords, patchWord, setWords } from "./store";

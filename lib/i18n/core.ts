@@ -10,7 +10,6 @@ import vi from "./vi";
 import en from "./en";
 
 export type Locale = "vi" | "en";
-export type LanguagePref = "auto" | Locale;
 export type MessageKey = keyof typeof vi;
 export type Params = Record<string, string | number>;
 export type TFunction = (key: MessageKey, params?: Params) => string;

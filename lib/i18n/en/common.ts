@@ -40,7 +40,6 @@ export default {
   "common.unknownError": "unknown error",
   "common.openFull": "Open notebook",
   "common.review": "Review",
-  "common.close": "Close",
   "common.closeEsc": "Close (Esc)",
   "common.search": "Search notebook",
   "common.searchPlaceholder": "Search words, meanings or #tags…",

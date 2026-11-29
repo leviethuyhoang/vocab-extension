@@ -28,8 +28,6 @@ export default {
   "vocab.filter.meaningReset": "Bỏ lọc theo nghĩa",
   "vocab.filter.date": "Ngày lưu",
   "vocab.filter.dateReset": "Bỏ lọc ngày lưu",
-  "vocab.filter.from": "từ",
-  "vocab.filter.to": "đến",
   "vocab.filter.fromDate": "Từ ngày",
   "vocab.filter.toDate": "Đến ngày",
   "vocab.filter.pickDates": "Chọn trên lịch",

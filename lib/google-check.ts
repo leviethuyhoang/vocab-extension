@@ -66,3 +66,10 @@ export const FIX_LABEL: Partial<Record<CheckCode, MessageKey>> = {
   billing: "google.fix.billing",
   invalidKey: "google.fix.invalidKey",
 };
+
+/** Tên tính năng (khoá i18n) của từng API, vd. "tts" → "Giọng đọc Google". */
+export const API_FEATURE: Record<GoogleApi, MessageKey> = {
+  translate: "google.feature.translate",
+  tts: "google.feature.tts",
+  stt: "google.feature.stt",
+};

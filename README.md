@@ -21,7 +21,7 @@ The interface is available in Vietnamese and English.*
 **Sổ từ vựng**
 - Tự dịch nghĩa khi lưu, tự thêm **phiên âm**, **ảnh minh hoạ** (Wikipedia, Openverse) — ảnh sai thì đổi, tải lên hoặc dán link.
 - Gắn **tag**, lọc theo nghĩa / ngày lưu, thao tác hàng loạt.
-- **Tìm kiếm thông minh**: không cần gõ dấu ("cau" ra "cây cầu"), gõ sai vẫn ra ("recieve" → "receive"), kết quả liên quan nhất lên đầu.
+- **Tìm kiếm thông minh**: không cần gõ dấu ("cau" ra "cây cầu"), gõ sai vẫn ra ("recieve" → "receive"), tìm cả trong câu ngữ cảnh, kết quả liên quan nhất lên đầu.
 - Xuất CSV, sao lưu và nhập lại bằng JSON.
 - Dịch từ **nhiều thứ tiếng**: tự nhận diện ngôn ngữ gốc (Nhật, Trung, Hàn, Pháp, Đức…), gắn nhãn "JA", "FR"… và đọc đúng giọng.
 

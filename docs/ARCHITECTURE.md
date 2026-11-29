@@ -88,6 +88,7 @@ khoảng 80 ms. Sổ kiểu cũ (một mảng `words`) được tự chuyển �
 - **Gõ sai**: khoảng cách chỉnh sửa Damerau–Levenshtein (đổi / thêm / bớt / đảo 2 ký tự); cho phép 0 lỗi
   (≤3 ký tự), 1 lỗi (4–5), 2 lỗi (≥6); so cả với phần đầu của từ khi đang gõ dở. Gõ sai trong nghĩa chỉ
   hiện khi không có kết quả khớp thật.
+- **Câu ngữ cảnh**: chỉ khớp đúng (đã bỏ dấu), không đoán gõ sai; xếp sau từ / nghĩa / tag, trên mọi kết quả gõ sai.
 - `#tag`: chỉ tìm theo tag. Chữ chuẩn hoá của mỗi từ được nhớ theo object (WeakMap).
 - 5.000 từ: khoảng 10 ms mỗi lượt tìm.
 

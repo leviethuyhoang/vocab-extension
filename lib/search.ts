@@ -7,6 +7,8 @@
 //  3. Gõ sai: khoảng cách chỉnh sửa (đổi / thêm / bớt / đảo 2 ký tự cạnh nhau). Số lỗi cho phép tăng theo
 //     độ dài chữ gõ (≤3 ký tự: không cho sai; 4–5: 1 lỗi; ≥6: 2 lỗi). "recieve" → "receive", "lighthose" → "lighthouse".
 //     So cả với phần đầu của từ, để gõ dở mà sai ("recie") vẫn ra.
+//  4. Câu ngữ cảnh: chỉ khớp đúng (đã bỏ dấu), không đoán gõ sai (câu dài, đoán sai dễ nhiễu và tốn thời gian);
+//     xếp sau từ / nghĩa / tag. Gõ "storm" ra "resilient" nếu câu ngữ cảnh có chữ "storm".
 //  "#tag": chỉ tìm theo tag (cũng bỏ dấu).
 //
 // Chữ đã chuẩn hoá của mỗi từ được nhớ theo object (WeakMap): từ không đổi thì không tính lại.
@@ -33,6 +35,8 @@ interface Prepared {
   meaningRaw: string;
   meaningTokens: string[];
   tags: string[];
+  context: string;
+  contextRaw: string;
 }
 const cache = new WeakMap<Word, Prepared>();
 function prepare(w: Word): Prepared {
@@ -50,6 +54,8 @@ function prepare(w: Word): Prepared {
       meaningRaw,
       meaningTokens: tokens(meaning),
       tags: (w.tags || []).map(fold),
+      contextRaw: (w.context || "").toLowerCase(),
+      context: fold(w.context || ""),
     };
     cache.set(w, p);
   }
@@ -133,11 +139,13 @@ export function scoreWord(w: Word, query: string): number {
   if (!q) return 1;
   let score = Math.max(textScore(q, p.word, p.wordTokens), textScore(q, p.meaning, p.meaningTokens) * 0.6);
   for (const tag of p.tags) score = Math.max(score, textScore(q, tag, [tag]) * 0.4);
+  // Câu ngữ cảnh: chỉ khi từ / nghĩa / tag không khớp; điểm cố định, trên mọi kiểu gõ sai.
+  if (!score && p.context.includes(q)) score = CONTEXT;
 
   const accented = raw !== q; // người dùng gõ có dấu
   if (score > 0) {
     // Gõ có dấu (vd. "cầu"): khớp đúng cả dấu ("cây cầu") xếp trên khớp nhờ bỏ dấu ("cause").
-    if (accented) score = p.wordRaw.includes(raw) || p.meaningRaw.includes(raw) ? score + 5 : score * 0.5;
+    if (accented) score = p.wordRaw.includes(raw) || p.meaningRaw.includes(raw) || p.contextRaw.includes(raw) ? score + 5 : score * 0.5;
     return score;
   }
 
@@ -158,6 +166,8 @@ export function scoreWord(w: Word, query: string): number {
   return 0;
 }
 
+/** Điểm khi chỉ câu ngữ cảnh khớp (trên mọi kiểu gõ sai, dưới mọi kiểu khớp ở từ / nghĩa / tag). */
+const CONTEXT = 24;
 /** Điểm cao nhất của kiểu "gõ sai trong nghĩa" (yếu nhất). */
 const MEANING_TYPO = 12;
 

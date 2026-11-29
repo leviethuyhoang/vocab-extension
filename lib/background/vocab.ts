@@ -11,15 +11,26 @@ import { autoTranslateOn, fillMeaning, translateDetailed, withTimeout } from "./
 
 // ---------- Tag ----------
 
-/** Dùng lại cách viết hoa/thường của tag đã có trong sổ ("IELTS" và "ielts" là một tag). */
-function canonicalTags(tags: string[], words: Pick<Word, "tags">[]) {
+/** Bảng tag đã có trong sổ: chữ thường → cách viết đang dùng. Dựng MỘT lần cho mỗi thao tác
+ *  (trước đây dựng lại cho từng từ khi nhập / gắn tag hàng loạt: thời gian tăng theo bình phương số từ). */
+function tagIndex(words: Pick<Word, "tags">[]) {
   const known = new Map<string, string>();
   for (const w of words) for (const t of w.tags || []) if (!known.has(t.toLowerCase())) known.set(t.toLowerCase(), t);
-  return tags.map((t) => known.get(t.toLowerCase()) || t);
+  return known;
 }
 
-const mergeTags = (current: string[] | undefined, extra: unknown, words: Word[]) =>
-  canonicalTags(sanitizeTags([...(current || []), ...sanitizeTags(extra)]), words);
+/** Dùng lại cách viết hoa/thường của tag đã có trong sổ ("IELTS" và "ielts" là một tag).
+ *  Tag mới được ghi thêm vào bảng, để các từ sau dùng cùng cách viết. */
+function canonicalTags(tags: string[], known: Map<string, string>) {
+  return tags.map((t) => {
+    const key = t.toLowerCase();
+    if (!known.has(key)) known.set(key, t);
+    return known.get(key)!;
+  });
+}
+
+const mergeTags = (current: string[] | undefined, extra: unknown, known: Map<string, string>) =>
+  canonicalTags(sanitizeTags([...(current || []), ...sanitizeTags(extra)]), known);
 
 /** Gắn thêm và/hoặc gỡ tag cho nhiều từ cùng lúc. */
 export function bulkTags({ ids, add, remove }: { ids?: string[]; add?: unknown; remove?: unknown }) {
@@ -27,11 +38,12 @@ export function bulkTags({ ids, add, remove }: { ids?: string[]; add?: unknown; 
     const words = await getWords();
     const target = new Set(ids || []);
     const removeKeys = new Set(sanitizeTags(remove).map((t) => t.toLowerCase()));
+    const known = tagIndex(words);
     let changed = 0;
     for (const w of words) {
       if (!target.has(w.id)) continue;
       const kept = (w.tags || []).filter((t) => !removeKeys.has(t.toLowerCase()));
-      w.tags = mergeTags(kept, add, words);
+      w.tags = mergeTags(kept, add, known);
       w.updatedAt = Date.now();
       changed++;
     }
@@ -48,7 +60,7 @@ export function renameTag({ from, to }: { from?: string; to?: string }) {
     if (!newName || !fromKey) return { ok: false, error: tr("bg.badTag") };
     const words = await getWords();
     const others = words.map((w) => ({ tags: (w.tags || []).filter((t) => t.toLowerCase() !== fromKey) }));
-    const [canonical] = canonicalTags([newName], others);
+    const [canonical] = canonicalTags([newName], tagIndex(others));
     let changed = 0;
     for (const w of words) {
       if (!(w.tags || []).some((t) => t.toLowerCase() === fromKey)) continue;
@@ -123,7 +135,7 @@ function saveWordNow({ word: rawWord, meaning: rawMeaning = "", meaningAuto = fa
       }
       if (context && !existing.context) Object.assign(existing, { context, url, title });
       if (lang && !existing.lang) existing.lang = lang;
-      if (tags) existing.tags = mergeTags(existing.tags, tags, words);
+      if (tags) existing.tags = mergeTags(existing.tags, tags, tagIndex(words));
       existing.updatedAt = now;
       await setWords(words);
       return { ok: true, duplicate: true, entry: existing };
@@ -138,7 +150,7 @@ function saveWordNow({ word: rawWord, meaning: rawMeaning = "", meaningAuto = fa
       context,
       url,
       title,
-      tags: mergeTags([], tags, words),
+      tags: mergeTags([], tags, tagIndex(words)),
       count: 1,
       createdAt: now,
       updatedAt: now,
@@ -178,7 +190,7 @@ export function updateWord(id: string, changes: { word?: string; meaning?: strin
       w.meaningAuto = !!(w.meaning && changes.meaningAuto); // người dùng tự sửa thì bỏ nhãn "tự dịch"
     }
     if (changes.tags !== undefined) {
-      w.tags = canonicalTags(sanitizeTags(changes.tags), words.filter((x) => x.id !== id));
+      w.tags = canonicalTags(sanitizeTags(changes.tags), tagIndex(words.filter((x) => x.id !== id)));
     }
     w.updatedAt = Date.now();
     await setWords(words);
@@ -224,6 +236,7 @@ export function importWords(items: unknown) {
     if (!Array.isArray(items)) return { ok: false, error: tr("bg.badFile") };
     const words = await getWords();
     const byKey = new Map(words.map((w) => [w.word.toLowerCase(), w]));
+    const known = tagIndex(words);
     let added = 0;
     for (const raw of items as Partial<Word>[]) {
       const word = normalize(raw?.word);
@@ -236,7 +249,7 @@ export function importWords(items: unknown) {
         context: String(raw.context || ""),
         url: String(raw.url || ""),
         title: String(raw.title || ""),
-        tags: canonicalTags(sanitizeTags(raw.tags), words),
+        tags: canonicalTags(sanitizeTags(raw.tags), known),
         count: Number(raw.count) || 1,
         createdAt: Number(raw.createdAt) || Date.now(),
         updatedAt: Date.now(),

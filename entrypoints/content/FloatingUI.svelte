@@ -30,6 +30,7 @@
   import AddWordForm from "@/lib/components/AddWordForm.svelte";
   import LookupCard from "./LookupCard.svelte";
   import GoogleKeyTip from "@/lib/components/GoogleKeyTip.svelte";
+  import TooltipHost from "@/lib/components/TooltipHost.svelte";
   import IconButton from "@/lib/components/IconButton.svelte";
   import WordCard from "@/lib/components/WordCard.svelte";
   import { Button } from "@/lib/components/ui/button";
@@ -399,6 +400,8 @@
           </div>
         {/if}
       </Tooltip.Provider>
+      <!-- Tooltip dùng chung cho các nút có data-tip (IconButton), lắng nghe trong Shadow DOM -->
+      <TooltipHost scope={wrap} />
     </BitsConfig>
   {/if}
 </div>

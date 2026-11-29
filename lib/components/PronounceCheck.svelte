@@ -38,6 +38,7 @@
   let level = $state(0); // 0..1, âm lượng micro (để biết micro đang nghe)
   let left = $state(0); // giây còn lại
   let open = $state(false);
+  let armed = $state(false); // đã bấm lần đầu → tạo menu
 
   let stopFn: (() => void) | null = null;
   let tick: ReturnType<typeof setInterval> | undefined;
@@ -191,12 +192,27 @@
       <button type="button" class="ml-1 font-medium text-brand-text hover:underline" onclick={openGuide}>{$t("pron.howTo")}</button>
     </p>
   {/if}
+{:else if hasKey && !sttOff && !armed}
+  <!-- Menu (Popover) chỉ được tạo ở lần bấm đầu tiên: bảng sổ có hàng trăm nút này. -->
+  <button
+    type="button"
+    class={cn(buttonVariants({ variant: "ghost", size: "icon-xs" }), "size-7 text-muted-foreground hover:text-brand-text")}
+    aria-label={$t("pron.tryWord", { word })}
+    data-tip={$t("pron.tryWord", { word })}
+    onclick={() => {
+      armed = true;
+      open = true;
+      if (phase === "idle") start();
+    }}
+  >
+    <Mic />
+  </button>
 {:else if hasKey && !sttOff}
   <Popover.Root bind:open>
     <Popover.Trigger
       class={cn(buttonVariants({ variant: "ghost", size: "icon-xs" }), "size-7 text-muted-foreground hover:text-brand-text", phase === "recording" && "text-destructive")}
       aria-label={$t("pron.tryWord", { word })}
-      title={$t("pron.tryWord", { word })}
+      data-tip={$t("pron.tryWord", { word })}
       onclick={() => {
         if (phase === "idle") start();
       }}

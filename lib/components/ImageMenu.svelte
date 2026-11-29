@@ -34,6 +34,7 @@
   const inPopup = typeof location !== "undefined" && location.protocol === "chrome-extension:" && location.pathname.endsWith("/popup.html");
 
   let open = $state(false);
+  let armed = $state(false); // đã bấm lần đầu → tạo menu
   let busy = $state(false);
   let dragging = $state(false);
   let fileInput = $state<HTMLInputElement | null>(null);
@@ -126,6 +127,16 @@
   };
 </script>
 
+{#snippet thumb()}
+  <!-- Biểu tượng nằm dưới, ảnh (khi tải xong) phủ lên: không bao giờ thấy ô trống -->
+  <span class="relative grid size-full place-items-center">
+    {#if busy}<LoaderCircle class="size-4 animate-spin" />{:else}<ImageIcon class="size-4 opacity-60" />{/if}
+    {#if has && !busy}<WordPicture {w} class="absolute inset-0 size-full rounded-none" />{/if}
+  </span>
+{/snippet}
+
+<!-- Menu (Popover) chỉ được tạo ở lần bấm đầu tiên: bảng sổ có hàng trăm ô ảnh, không cần tạo sẵn. -->
+{#if armed}
 <Popover.Root bind:open>
   <Popover.Trigger
     class={cn(
@@ -138,11 +149,7 @@
     onclick={(e: MouseEvent) => e.stopPropagation()}
     {...drop}
   >
-    <!-- Biểu tượng nằm dưới, ảnh (khi tải xong) phủ lên: không bao giờ thấy ô trống -->
-    <span class="relative grid size-full place-items-center">
-      {#if busy}<LoaderCircle class="size-4 animate-spin" />{:else}<ImageIcon class="size-4 opacity-60" />{/if}
-      {#if has && !busy}<WordPicture {w} class="absolute inset-0 size-full rounded-none" />{/if}
-    </span>
+    {@render thumb()}
   </Popover.Trigger>
   <Popover.Content class="w-72 gap-3 p-3" align="start">
     <div
@@ -216,3 +223,23 @@
     </div>
   </Popover.Content>
 </Popover.Root>
+{:else}
+  <button
+    type="button"
+    class={cn(
+      "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted text-muted-foreground transition hover:border-primary hover:text-brand-text",
+      dragging && "border-primary ring-2 ring-primary/40",
+      size
+    )}
+    aria-label={has ? $t("image.open", { word: w.word }) : $t("image.add", { word: w.word })}
+    title={has ? $t("image.open", { word: w.word }) : $t("image.add", { word: w.word })}
+    onclick={(e: MouseEvent) => {
+      e.stopPropagation();
+      armed = true;
+      open = true;
+    }}
+    {...drop}
+  >
+    {@render thumb()}
+  </button>
+{/if}

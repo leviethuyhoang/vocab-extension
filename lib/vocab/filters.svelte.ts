@@ -33,7 +33,7 @@ export const MEANING_OPTIONS: { value: MeaningFilter; labelKey: MessageKey }[] =
   { value: "hasMeaning", labelKey: "vocab.meaning.hasMeaning" },
 ];
 
-export const PAGE_SIZE = 100;
+export const PAGE_SIZE = 50; // vẽ 50 dòng mỗi lần (cuộn tới đâu tải thêm tới đó): gõ tìm vẽ lại bảng nhanh hơn
 
 /** Mốc 0 giờ của ngày cách hôm nay `daysAgo` ngày. */
 const dayAgo = (n: number) => {

@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Nút chỉ có icon + tooltip kiểu shadcn: hiện nhanh, theo theme, hiện cả khi focus bằng bàn phím
+  // Nút chỉ có icon + tooltip: hiện nhanh, theo theme, hiện cả khi focus bằng bàn phím
   // (thay cho title mặc định của trình duyệt: chậm ~1 giây và không hiện khi dùng phím Tab).
   // `label` vừa là tooltip vừa là aria-label cho trình đọc màn hình.
+  // Tooltip do TooltipHost (một cái cho cả trang) vẽ khi cần, nút chỉ mang data-tip — nhẹ khi có hàng trăm nút.
   import type { Snippet } from "svelte";
-  import * as Tooltip from "@/lib/components/ui/tooltip";
   import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/lib/components/ui/button";
   import { cn } from "@/lib/utils";
 
@@ -31,15 +31,14 @@
   } = $props();
 </script>
 
-<Tooltip.Root>
-  <Tooltip.Trigger
-    type="button"
-    class={cn(buttonVariants({ variant, size }), className)}
-    aria-label={label}
-    {disabled}
-    {onclick}
-  >
-    {@render children()}
-  </Tooltip.Trigger>
-  <Tooltip.Content {side}>{tooltip ?? label}</Tooltip.Content>
-</Tooltip.Root>
+<button
+  type="button"
+  class={cn(buttonVariants({ variant, size }), className)}
+  aria-label={label}
+  data-tip={tooltip ?? label}
+  data-tip-side={side}
+  {disabled}
+  {onclick}
+>
+  {@render children()}
+</button>

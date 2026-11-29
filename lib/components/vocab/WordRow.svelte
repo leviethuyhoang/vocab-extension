@@ -31,8 +31,14 @@
     ondelete,
     onerror,
     query = "",
+    index,
+    measure,
   }: {
     w: Word;
+    /** Vị trí trong danh sách (virtual scroll đo chiều cao dòng theo data-index). */
+    index?: number;
+    /** Hàm đo chiều cao dòng của virtual scroll (bảng sổ). */
+    measure?: (el: HTMLTableRowElement) => void;
     /** Chữ đang tìm: tô sáng phần khớp ở từ, nghĩa, câu ngữ cảnh. */
     query?: string;
     selected: boolean;
@@ -80,9 +86,15 @@
   // Chữ bấm được để sửa: rê chuột hiện khung nét đứt + nền nhạt, dùng phím Tab cũng thấy viền.
   const editable =
     "cursor-text rounded px-0.5 -mx-0.5 transition-colors hover:bg-muted hover:outline hover:outline-1 hover:outline-dashed hover:outline-muted-foreground";
+
+  // Virtual scroll: báo chiều cao thật của dòng (dòng có nghĩa dài / nhiều tag cao hơn); tự đo lại khi dòng đổi cỡ.
+  let rowEl = $state<HTMLTableRowElement | null>(null);
+  $effect(() => {
+    if (rowEl && measure) measure(rowEl);
+  });
 </script>
 
-<Table.Row data-state={selected ? "selected" : undefined} class={cn("align-top", selected && "bg-brand-soft hover:bg-brand-soft")}>
+<Table.Row bind:ref={rowEl} data-index={index} data-state={selected ? "selected" : undefined} class={cn("align-top", selected && "bg-brand-soft hover:bg-brand-soft")}>
   <Table.Cell class="w-9 pt-3">
     <Checkbox checked={selected} onCheckedChange={(v) => onselect(!!v)} aria-label={$t("vocab.row.select", { word: w.word })} />
   </Table.Cell>

@@ -95,8 +95,6 @@ export default {
   "vocab.table.date": "Saved",
   "vocab.table.noMatch": "No words match the filters.",
   "vocab.table.empty": "No words yet. Highlight a word on any web page, or add one above.",
-  "vocab.table.loadMore": "Show {count} more ({rest} left)",
-  "vocab.table.showing": "Showing {shown} / {total} words · scroll down for more",
 
   "vocab.row.select": "Select {word}",
   "vocab.row.clickToEdit": "Click to edit",

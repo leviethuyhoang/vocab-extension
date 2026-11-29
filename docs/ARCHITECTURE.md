@@ -94,9 +94,11 @@ khoảng 80 ms. Sổ kiểu cũ (một mảng `words`) được tự chuyển �
   bỏ dấu / gõ sai, tô đúng chữ có dấu trong chữ gốc ("cau" → "cầu"); kiểu `.search-hit` trong `assets/theme.css`.
 - 5.000 từ: khoảng 10–17 ms mỗi lượt tìm.
 
-**Vẽ bảng nhẹ:** bảng sổ vẽ 50 dòng mỗi lần (`PAGE_SIZE`, cuộn tới đâu tải thêm tới đó). Tooltip của nút
-dùng chung một `TooltipHost` cho cả trang (nút chỉ mang `data-tip`, xem `IconButton`); menu ảnh (`ImageMenu`)
-và menu luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ: bảng cập nhật ~250 ms → ~115 ms.
+**Vẽ bảng nhẹ:** bảng sổ dùng virtual scroll (`useVirtualizer` của `@shadcn-svelte/primitives/svelte-virtual`,
+bọc TanStack Virtual; `@tanstack/virtual-core` được ghim bằng `overrides` trong package.json): chỉ vẽ các dòng
+đang nằm trong khung cuộn (khoảng 15–20 dòng), chiều cao từng dòng được đo thật. Tooltip của nút dùng chung
+một `TooltipHost` cho cả trang (nút chỉ mang `data-tip`, xem `IconButton`); menu ảnh (`ImageMenu`) và menu
+luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ: bảng cập nhật ~250 ms → ~90 ms.
 
 ## Đa ngôn ngữ giao diện (Tiếng Việt / English)
 

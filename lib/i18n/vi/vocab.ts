@@ -96,8 +96,6 @@ export default {
   "vocab.table.date": "Ngày lưu",
   "vocab.table.noMatch": "Không có từ nào khớp với bộ lọc.",
   "vocab.table.empty": "Chưa có từ nào. Hãy bôi đen một từ trên trang web, hoặc thêm ở ô phía trên.",
-  "vocab.table.loadMore": "Xem thêm {count} từ (còn {rest})",
-  "vocab.table.showing": "Đang hiện {shown} / {total} từ · cuộn xuống để xem thêm",
 
   // Một dòng trong bảng
   "vocab.row.select": "Chọn {word}",

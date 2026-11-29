@@ -19,7 +19,8 @@
   import Upload from "@lucide/svelte/icons/upload";
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import X from "@lucide/svelte/icons/x";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { useVirtualizer } from "@shadcn-svelte/primitives/svelte-virtual";
   import { SvelteSet } from "svelte/reactivity";
   import { toast } from "svelte-sonner";
   import { Button, buttonVariants } from "@/lib/components/ui/button";
@@ -49,7 +50,6 @@
     DATE_OPTIONS,
     dateLabel,
     MEANING_OPTIONS,
-    PAGE_SIZE,
     SORT_OPTIONS,
     VocabFilters,
     type DatePreset,
@@ -65,7 +65,6 @@
   const loaded = words.loaded; // chờ đọc xong dữ liệu mới vẽ, tránh hiện sổ trống rồi mới nhảy
   const f = new VocabFilters();
   const selected = new SvelteSet<string>();
-  let limit = $state(PAGE_SIZE);
   const tagListId = "vocab-tag-options";
 
   // Mở từ popup với ?tag=… thì lọc sẵn theo tag.
@@ -84,18 +83,54 @@
 
   // ---------- Danh sách sau khi lọc ----------
   const list = $derived(f.apply($words));
-  const rows = $derived(list.slice(0, limit));
   const tags = $derived(allTags($words));
   const untagged = $derived($words.filter((w) => !(w.tags || []).length).length);
   const due = $derived($words.filter((w) => w.meaning && srsIsDue(w)).length);
   const missingMeaning = $derived($words.filter((w) => needsMeaning(w, translateTarget($settings))).length);
 
-  // Đổi điều kiện lọc → vẽ lại từ 100 dòng đầu và cuộn khung bảng về đầu.
+  // ---------- Virtual scroll (useVirtualizer của shadcn-svelte, bọc TanStack Virtual) ----------
+  // Chỉ vẽ các dòng đang nằm trong khung cuộn (+ vài dòng đệm), dù danh sách có hàng chục nghìn từ.
+  // Chiều cao từng dòng được đo thật (WordRow gọi measureElement); dòng chưa đo tạm tính 92px.
   let scrollBox = $state<HTMLDivElement | null>(null);
+  let headEl = $state<HTMLElement | null>(null);
+  let headH = $state(41); // chiều cao dòng tiêu đề (dính trên cùng, nằm trước các dòng dữ liệu)
+  $effect(() => {
+    if (!headEl) return;
+    const ro = new ResizeObserver(() => (headH = headEl!.offsetHeight));
+    ro.observe(headEl);
+    return () => ro.disconnect();
+  });
+  const virtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
+    get count() {
+      return list.length;
+    },
+    getScrollElement: () => scrollBox,
+    estimateSize: () => 92,
+    getItemKey: (i) => list[i]?.id ?? i,
+    get paddingStart() {
+      return headH;
+    },
+    overscan: 6,
+  });
+  const vItems = $derived(virtualizer.getVirtualItems());
+  // Hai dòng trống giữ chỗ phía trên / dưới các dòng đang vẽ, để thanh cuộn đúng với cả danh sách.
+  const padTop = $derived(vItems.length ? vItems[0]!.start - headH : 0);
+  const padBottom = $derived(vItems.length ? virtualizer.getTotalSize() - vItems[vItems.length - 1]!.end : 0);
+  const measureRow = (el: HTMLTableRowElement) => virtualizer.measureElement(el);
+
+  // Đổi điều kiện lọc → cuộn khung bảng về đầu (kết quả liên quan nhất ở trên cùng).
+  // Đợi danh sách mới vẽ xong rồi mới cuộn, để virtual scroll không giữ lại vị trí cũ.
   $effect(() => {
     void [f.q, f.meaning, f.sort, f.tags.size, f.tagMode, f.noTag, f.date, f.from, f.to, [...f.tags].join()];
-    limit = PAGE_SIZE;
-    if (scrollBox) scrollBox.scrollTop = 0;
+    untrack(() => {
+      const box = scrollBox;
+      if (!box) return;
+      box.scrollTop = 0;
+      requestAnimationFrame(() => {
+        virtualizer.scrollToOffset(0);
+        box.scrollTop = 0;
+      });
+    });
   });
 
   // Bỏ tag đang lọc / từ đang chọn nếu không còn tồn tại (bị đổi tên, xoá ở tab khác…).
@@ -104,20 +139,6 @@
     for (const k of f.tags) if (!keys.has(k)) f.tags.delete(k);
     const ids = new Set($words.map((w) => w.id));
     for (const id of selected) if (!ids.has(id)) selected.delete(id);
-  });
-
-  // Cuộn gần cuối khung bảng (còn cách 400px) thì vẽ thêm 100 dòng.
-  let sentinel = $state<HTMLDivElement | null>(null);
-  $effect(() => {
-    if (!sentinel || !scrollBox) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting) && limit < list.length) limit += PAGE_SIZE;
-      },
-      { root: scrollBox, rootMargin: "400px" }
-    );
-    io.observe(sentinel);
-    return () => io.disconnect();
   });
 
   // ---------- Thống kê ----------
@@ -515,8 +536,10 @@
 
       <!-- Bảng: khung cuộn riêng, dòng tiêu đề dính trên cùng -->
       <div bind:this={scrollBox} class="scroll-area max-h-[calc(100vh-150px)] min-h-60 overflow-x-auto rounded-lg border" tabindex="-1">
-        <Table.Root class="min-w-[760px]">
-          <Table.Header class="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
+        <!-- Khung cuộn bên ngoài (scrollBox) lo cuộn ngang + dọc; khung của Table để overflow-visible
+             để dòng tiêu đề sticky dính đúng khi cuộn. -->
+        <Table.Root class="min-w-[760px]" containerClass="overflow-visible">
+          <Table.Header bind:ref={headEl} class="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
             <Table.Row class="hover:bg-transparent">
               <Table.Head class="w-9">
                 <Checkbox
@@ -535,9 +558,14 @@
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {#each rows as w (w.id)}
+            {#if padTop > 0}<tr aria-hidden="true"><td colspan="7" class="p-0" style="height:{padTop}px"></td></tr>{/if}
+            {#each vItems as vi (vi.key)}
+              {@const w = list[vi.index]}
+              {#if w}
               <WordRow
                 {w}
+                index={vi.index}
+                measure={measureRow}
                 query={f.q}
                 {tagListId}
                 selected={selected.has(w.id)}
@@ -546,7 +574,9 @@
                 ondelete={() => confirmDelete([w])}
                 onerror={showError}
               />
+              {/if}
             {/each}
+            {#if padBottom > 0}<tr aria-hidden="true"><td colspan="7" class="p-0" style="height:{padBottom}px"></td></tr>{/if}
           </Table.Body>
         </Table.Root>
         {#if !list.length}
@@ -554,17 +584,7 @@
             {$words.length ? $t("vocab.table.noMatch") : $t("vocab.table.empty")}
           </p>
         {/if}
-        {#if rows.length < list.length}
-          <div bind:this={sentinel} class="flex justify-center py-3">
-            <Button variant="outline" size="sm" onclick={() => (limit += PAGE_SIZE)}>
-              {$t("vocab.table.loadMore", { count: $fmt.num(Math.min(PAGE_SIZE, list.length - rows.length)), rest: $fmt.num(list.length - rows.length) })}
-            </Button>
-          </div>
-        {/if}
       </div>
-      {#if rows.length < list.length}
-        <p class="text-xs text-muted-foreground">{$t("vocab.table.showing", { shown: $fmt.num(rows.length), total: $fmt.num(list.length) })}</p>
-      {/if}
     </Card.Content>
   </Card.Root>
 </main>

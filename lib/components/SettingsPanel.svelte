@@ -183,10 +183,13 @@
 
   const rowClass = $derived(variant === "popup" ? "flex items-center gap-2 text-sm" : "flex items-center gap-3");
   const labelClass = $derived(variant === "popup" ? "w-20 shrink-0" : "w-24 shrink-0");
+  // Popup: mỗi nhóm có tiêu đề nhỏ, các nhóm ngăn bằng đường kẻ (trước đây dồn thành một cột dài khó đọc).
+  const sectionClass = $derived(variant === "page" ? "py-4" : "flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1");
 </script>
 
 {#snippet section(title: string)}
-  {#if variant === "page"}<h3 class="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>{/if}
+  {#if variant === "page"}<h3 class="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+  {:else}<h3 class="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>{/if}
 {/snippet}
 
 {#snippet languageRow()}
@@ -204,12 +207,19 @@
 
 <!-- Gợi ý / cảnh báo dưới ô chọn khi lựa chọn Google cần API key mà chưa có key. -->
 {#snippet keyHint(kind: "speech" | "translate", chosen: boolean)}
-  {#if !hasKey && variant === "popup" && !chosen}
-    <!-- Popup chật: gợi ý một dòng -->
-    <p class="-mt-1 flex items-center gap-1.5 pl-22 text-xs text-muted-foreground">
-      <KeyRound class="size-3 shrink-0 text-brand-text" />
-      <span class="truncate">{kind === "speech" ? $t("settings.unlockSpeechShort") : $t("settings.unlockTranslateShort")}</span>
-      <button type="button" class="shrink-0 font-medium text-brand-text hover:underline" onclick={addKey}>{$t("settings.addKey")}</button>
+  {#if variant === "popup" && (!hasKey || $googleApis[apiOf(kind)] === "fail")}
+    <!-- Popup chật: gợi ý một dòng ngay dưới ô chọn (chi tiết nằm ở mục Google Cloud / trang Cài đặt) -->
+    {@const api = apiOf(kind)}
+    <p class={cn("-mt-1 flex items-start gap-1.5 pl-22 text-xs", chosen ? "text-warning" : "text-muted-foreground")}>
+      {#if chosen}<TriangleAlert class="mt-px size-3 shrink-0" />{:else}<KeyRound class="mt-px size-3 shrink-0 text-brand-text" />{/if}
+      <span class="min-w-0">
+        {!hasKey
+          ? kind === "speech" ? $t("settings.unlockSpeechShort") : $t("settings.unlockTranslateShort")
+          : $t("settings.apiOffShort", { api: API_INFO[api].name })}
+        <button type="button" class="ml-1 font-medium text-brand-text hover:underline" onclick={!hasKey ? addKey : showCheck}>
+          {!hasKey ? $t("settings.addKey") : $t("settings.fixShort")}
+        </button>
+      </span>
     </p>
   {:else if !hasKey}
     <div
@@ -259,9 +269,9 @@
   {/if}
 {/snippet}
 
-<div class={cn("flex flex-col", variant === "popup" ? "gap-2.5" : "gap-0 divide-y")}>
+<div class="flex flex-col divide-y">
   <!-- Giao diện (+ Ngôn ngữ trong popup) -->
-  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
+  <section class={sectionClass}>
     {@render section($t("settings.sectionAppearance"))}
     {#if variant === "popup"}{@render languageRow()}{/if}
     <div class={cn(rowClass, variant === "page" && "mb-3")}>
@@ -336,7 +346,7 @@
   {/if}
 
   <!-- Giọng đọc (đọc từ: ghi âm từ điển / Google / giọng máy) -->
-  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
+  <section class={sectionClass}>
     {@render section($t("settings.sectionSpeech"))}
     <div class={cn(rowClass, variant === "page" && "mb-3")}>
       <Label class={labelClass} for="set-engine-{variant}">{$t("settings.engine")}</Label>
@@ -386,7 +396,7 @@
   </section>
 
   <!-- Ghi âm & nhận diện giọng nói (nhập từ bằng giọng nói, luyện phát âm) -->
-  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2.5"}>
+  <section class={sectionClass}>
     {@render section($t("settings.sectionRecording"))}
     <div class={cn(rowClass, variant === "page" && "mb-3")}>
       <Label class={labelClass} for="set-stt-{variant}">{$t("settings.sttEngine")}</Label>
@@ -395,9 +405,9 @@
         full
         value={sttEngine}
         options={[
-          { value: "auto", label: $t("settings.sttAuto") },
+          { value: "auto", label: variant === "popup" ? $t("settings.sttAutoShort") : $t("settings.sttAuto") },
           { value: "google", label: $t("settings.sttGoogle"), disabled: sttLocked, hint: sttLocked ? (hasKey ? $t("settings.needsApi") : $t("settings.needsKey")) : undefined },
-          { value: "chrome", label: $t("settings.sttChrome") },
+          { value: "chrome", label: variant === "popup" ? $t("settings.sttChromeShort") : $t("settings.sttChrome") },
         ]}
         onchange={(v) => updateSettings({ sttEngine: v as Settings["sttEngine"] })}
       /></div>
@@ -440,7 +450,7 @@
   </section>
 
   <!-- Dịch nghĩa + trên trang web -->
-  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2"}>
+  <section class={sectionClass}>
     {@render section($t("settings.sectionTranslate"))}
     <div class={cn(rowClass, variant === "page" && "mb-3")}>
       <Label class={labelClass} for="set-provider-{variant}">{$t("settings.provider")}</Label>
@@ -476,13 +486,13 @@
 
   <!-- Google Cloud: API key + kiểm tra + mức dùng (chỉ hiện khi đang dùng dịch hoặc giọng đọc của Google) -->
   {#if usesGoogle || variant === "page"}
-    <section class={variant === "page" ? "py-4" : "flex flex-col gap-1"}>
+    <section class={cn(sectionClass, variant === "popup" && "gap-1.5")}>
       {@render section("Google Cloud")}
       <GoogleCloudPanel {variant} />
     </section>
   {/if}
 
-  <section class={variant === "page" ? "py-4" : "flex flex-col gap-2"}>
+  <section class={sectionClass}>
     {@render section($t("settings.sectionOnPage"))}
     {@render toggleRow("showButton", $t("settings.showButton"), variant === "page" ? $t("settings.showButtonHint") : "")}
     {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), variant === "page" ? $t("settings.lookupAutoHint") : "", false)}
@@ -504,7 +514,7 @@
 
   <!-- Dữ liệu -->
   {#if storage}
-    <section class={variant === "page" ? "py-4" : ""}>
+    <section class={cn(sectionClass, variant === "popup" && "gap-1")}>
       {@render section($t("settings.sectionData"))}
       <div class="flex items-center gap-2 text-sm">
         <Database class="size-4 shrink-0 text-muted-foreground" />
@@ -513,12 +523,12 @@
         </span>
       </div>
       {#if storage.images}
-        <div class="mt-1 flex items-center gap-2 text-sm">
+        <div class={cn("flex items-center gap-2 text-sm", variant === "page" && "mt-1")}>
           <ImageIcon class="size-4 shrink-0 text-muted-foreground" />
           <span>{$t("settings.imageUsage", { n: storage.images, count: storage.images, size: storage.imageSize })}</span>
         </div>
       {/if}
-      <p class={cn("text-xs text-muted-foreground", variant === "page" ? "mt-2" : "mt-1")}>
+      <p class={cn("text-xs text-muted-foreground", variant === "page" && "mt-2")}>
         {variant === "page" ? $t("settings.storageHint") : $t("settings.storageHintShort")}
       </p>
     </section>

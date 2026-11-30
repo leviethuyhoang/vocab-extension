@@ -7,7 +7,7 @@
   import * as AlertDialog from "@/lib/components/ui/alert-dialog";
   import { buttonVariants } from "@/lib/components/ui/button";
   import { closeConfirm, confirmState } from "@/lib/confirm.svelte";
-  import { exportJson } from "@/lib/words";
+  import { exportCsv } from "@/lib/words";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
 
@@ -59,7 +59,7 @@
           type="button"
           class={buttonVariants({ variant: "outline" })}
           onclick={() => {
-            exportJson(list);
+            exportCsv(list);
             toast.success($t("confirm.backupDone"));
           }}
         >

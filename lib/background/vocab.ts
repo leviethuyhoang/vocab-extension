@@ -231,7 +231,7 @@ export function reviewResult({ id, rating }: { id?: string; rating?: unknown }) 
   });
 }
 
-/** Link ảnh trong file JSON: "image": "https://…", "imageUrl": "https://…", hoặc dạng file sao lưu
+/** Link ảnh trong file nhập (cột "Ảnh" của CSV, hoặc JSON cũ): "image": "https://…", "imageUrl": "https://…", hoặc dạng file sao lưu
  *  ("image": { current: { src, credit, page, source } }). Ảnh tự tải lên (không có link) thì không có. */
 function imageFromJson(raw: Record<string, unknown>): ImportImage | null {
   const img = raw.image as Record<string, unknown> | string | undefined;
@@ -247,7 +247,7 @@ function imageFromJson(raw: Record<string, unknown>): ImportImage | null {
 }
 export type ImportImage = { url: string; credit?: string; page?: string; source?: "wikipedia" | "openverse" };
 
-/** Nhập từ file JSON (bản sao lưu, kể cả từ bản extension cũ). Bỏ qua từ đã có.
+/** Nhập từ file CSV (trang sổ đã đọc thành danh sách) hoặc file JSON sao lưu của bản cũ. Bỏ qua từ đã có.
  *  Link ảnh của các từ mới được đưa vào hàng đợi (images.ts) để trang sổ tải lần lượt (IMAGE_IMPORT);
  *  trả về `images`: số ảnh chờ tải. */
 export function importWords(items: unknown) {
@@ -274,6 +274,7 @@ export function importWords(items: unknown) {
         createdAt: Number(raw.createdAt) || Date.now(),
         updatedAt: Date.now(),
       };
+      if (typeof raw.lang === "string" && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(raw.lang)) entry.lang = raw.lang;
       if (raw.dict && typeof raw.dict === "object") entry.dict = raw.dict;
       if (raw.review && typeof raw.review === "object") entry.review = raw.review; // giữ tiến độ ôn tập
       words.push(entry);

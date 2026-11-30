@@ -93,8 +93,12 @@ export default {
   "card.noMeaning": "No meaning yet.",
   "card.tagFilter": "Open notebook filtered by this tag",
 
-  "export.csvHeader": "Word,Meaning,Tags,Context,Source,Times saved,Saved on",
+  "export.csvHeader": "Word,Meaning,Tags,Context,Source,Times saved,Saved on,Image",
   "export.fileName": "vocabulary",
+  "export.templateName": "vocabulary-import-template",
+  "export.templateRow1": "apple|a round fruit|fruit, basics|She ate an apple for breakfast.|https://example.com/article|||https://upload.wikimedia.org/wikipedia/commons/1/15/Red_Apple.jpg",
+  "export.templateRow2": "take off|to leave the ground; to remove (clothes)|phrasal verb|The plane took off on time.||||",
+  "export.templateRow3": "serendipity|a lucky accident|||||",
 
   "msg.noResponse": "Background didn't respond. Please reload the extension.",
   "msg.reloadPage": "The extension was just updated. Please reload the page (F5).",

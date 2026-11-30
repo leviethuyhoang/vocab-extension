@@ -6,6 +6,7 @@
   import Database from "@lucide/svelte/icons/database";
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
+  import FileSpreadsheet from "@lucide/svelte/icons/file-spreadsheet";
   import Eraser from "@lucide/svelte/icons/eraser";
   import ImageIcon from "@lucide/svelte/icons/image";
   import Languages from "@lucide/svelte/icons/languages";
@@ -60,7 +61,8 @@
 
   import { fmt, locale, LOCALES, t, type MessageKey } from "@/lib/i18n";
   import { needsMeaning } from "@/lib/lang";
-  import { allTags, exportCsv, exportJson, hasTag, phoneticOf, sanitizeTags, tagName } from "@/lib/words";
+  import { csvToWords } from "@/lib/csv";
+  import { allTags, csvTemplate, exportCsv, hasTag, phoneticOf, sanitizeTags, tagName } from "@/lib/words";
   import { cn } from "@/lib/utils";
 
   const loaded = words.loaded; // chờ đọc xong dữ liệu mới vẽ, tránh hiện sổ trống rồi mới nhảy
@@ -321,7 +323,7 @@
     report(await runJob("image", todo, "IMAGE_FIND", 1), "vocab.toast.imagesFound", "vocab.toast.imagesMissed");
   }
   /**
-   * Tải ảnh từ link trong file JSON đã nhập. Hàng đợi nằm ở background (IndexedDB) nên đóng trang giữa chừng
+   * Tải ảnh từ link trong file đã nhập (cột "Ảnh" của CSV). Hàng đợi nằm ở background (IndexedDB) nên đóng trang giữa chừng
    * thì lần mở trang sổ sau tự tải tiếp (`resumed`). Tiến độ + nút Dừng nằm trong thông báo; Dừng = bỏ hết hàng đợi.
    * Chỉ một tab sổ tải tại một thời điểm (Web Locks); tab đang tải tự lấy cả ảnh của file nhập thêm sau đó.
    */
@@ -406,7 +408,8 @@
     chrome.tabs.create({ url: chrome.runtime.getURL("review.html?source=selection") });
   }
 
-  // ---------- Nhập JSON ----------
+  // ---------- Nhập CSV (file "Xuất / Sao lưu" của sổ, file mẫu, hoặc bảng tự làm trong Excel / Google Sheets) ----------
+  // Vẫn nhận file .json sao lưu từ bản cũ của extension.
   let fileInput = $state<HTMLInputElement | null>(null);
   async function importFile(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -414,18 +417,21 @@
     input.value = "";
     if (!file) return;
     try {
-      const res = await send<{ ok: boolean; added?: number; images?: number; error?: string }>({ type: "IMPORT", words: JSON.parse(await file.text()) });
+      const text = await file.text();
+      const items = /\.json$/i.test(file.name) ? JSON.parse(text) : csvToWords(text);
+      if (!items?.length) return showError($t("vocab.toast.invalidFile"));
+      const res = await send<{ ok: boolean; added?: number; images?: number; error?: string }>({ type: "IMPORT", words: items });
       if (!res.ok) return showError(res.error || $t("vocab.toast.importFailed"));
       toast.success($t("vocab.toast.imported", num(res.added ?? 0)));
       if (res.images) importImages();
     } catch {
-      showError($t("vocab.toast.invalidJson"));
+      showError($t("vocab.toast.invalidFile"));
     }
   }
 
   onMount(() => {
     send({ type: "ENRICH_MISSING" }); // bổ sung phiên âm cho từ cũ
-    // Dọn ảnh của các từ đã xoá, rồi tải tiếp ảnh từ file JSON còn dở (lần trước đóng trang giữa chừng).
+    // Dọn ảnh của các từ đã xoá, rồi tải tiếp ảnh từ file nhập còn dở (lần trước đóng trang giữa chừng).
     send({ type: "IMAGE_CLEANUP" }).then(() => importImages(true));
     // Mở từ popup (vocab.html#mic) để cấp quyền micro một lần cho extension: popup không tự hỏi quyền được.
     if (location.hash === "#mic") {
@@ -495,7 +501,7 @@
 
 {#if $loaded}
 <AppHeader current="words" sampleWord={() => list[0] || $words[0]} />
-<input bind:this={fileInput} type="file" accept=".json,application/json" class="hidden" onchange={importFile} />
+<input bind:this={fileInput} type="file" accept=".csv,text/csv,.json,application/json" class="hidden" onchange={importFile} />
 
 <main class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 pb-28 sm:px-6">
   <!-- Tiêu đề trang + menu Dữ liệu (xuất / sao lưu / nhập / xoá tất cả) -->
@@ -511,8 +517,10 @@
       </Popover.Trigger>
       <Popover.Content align="end" class="w-56 gap-0 p-1">
         {@render dataItem($t("vocab.exportCsv"), Download, () => exportCsv(list))}
-        {@render dataItem($t("vocab.backupJson"), Save, () => exportJson($words))}
-        {@render dataItem($t("vocab.importJson"), Upload, () => fileInput?.click())}
+        {@render dataItem($t("vocab.backupCsv"), Save, () => exportCsv($words))}
+        <div class="my-1 h-px bg-border"></div>
+        {@render dataItem($t("vocab.importCsv"), Upload, () => fileInput?.click())}
+        {@render dataItem($t("vocab.csvTemplate"), FileSpreadsheet, csvTemplate)}
         <div class="my-1 h-px bg-border"></div>
         {@render dataItem($t("vocab.deleteAll"), Trash2, deleteAll, true, !$words.length)}
       </Popover.Content>
@@ -720,7 +728,6 @@
       <Button variant="outline" size="sm" onclick={speakSelected}>{#if speakingAll}<Square /> {$t("vocab.bulk.stopSpeaking")}{:else}<Volume2 /> {$t("vocab.bulk.speakAll")}{/if}</Button>
       <Button variant="outline" size="sm" onclick={copySelected}><Copy /> {$t("vocab.bulk.copy")}</Button>
       <Button variant="outline" size="sm" onclick={() => exportCsv(selectedWords)}><Download /> CSV</Button>
-      <Button variant="outline" size="sm" onclick={() => exportJson(selectedWords)}><Download /> JSON</Button>
       <Button variant="outline" size="sm" class="text-destructive hover:text-destructive" onclick={() => confirmDelete(selectedWords)}><Trash2 /> {$t("vocab.bulk.delete")}</Button>
       <IconButton label={$t("vocab.bulk.deselectAll")} onclick={() => { selected.clear(); bulkTagMode = null; }}><X /></IconButton>
     </div>

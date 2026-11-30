@@ -5,8 +5,9 @@ export default {
   "vocab.data": "Dữ liệu",
   "vocab.subtitle": "Tất cả từ bạn đã lưu khi đọc web",
   "vocab.exportCsv": "Xuất CSV",
-  "vocab.backupJson": "Sao lưu JSON",
-  "vocab.importJson": "Nhập JSON",
+  "vocab.backupCsv": "Sao lưu toàn bộ (CSV)",
+  "vocab.importCsv": "Nhập CSV",
+  "vocab.csvTemplate": "Tải file CSV mẫu",
   "vocab.deleteAll": "Xoá tất cả",
   "vocab.deleteThisWord": "Xoá từ này",
   "vocab.removeTag": "Gỡ tag",
@@ -170,7 +171,7 @@ export default {
   "vocab.toast.copyFailed": "Không sao chép được",
   "vocab.toast.imported": "Đã nhập {count} từ mới",
   "vocab.toast.importFailed": "Không nhập được",
-  "vocab.toast.invalidJson": "File JSON không hợp lệ",
+  "vocab.toast.invalidFile": "Không đọc được file. Cần file CSV có cột Từ (hoặc Word)",
 
   // Hộp xác nhận xoá dùng chung (lib/components/ConfirmHost.svelte)
   "confirm.defaultDesc": "Các từ sau sẽ bị xoá cùng nghĩa, tag, câu ngữ cảnh và phiên âm:",
@@ -178,6 +179,6 @@ export default {
   // {seconds} được in đậm
   "confirm.undoWindow": "Sau khi xoá, bạn chỉ có {seconds} để bấm “Hoàn tác”. Nên sao lưu JSON trước khi xoá.",
   "confirm.undoSeconds": "10 giây",
-  "confirm.backupFirst": "Sao lưu JSON trước",
+  "confirm.backupFirst": "Sao lưu CSV trước",
   "confirm.backupDone": "Đã tải file sao lưu. Kiểm tra thư mục Downloads rồi hãy xoá.",
 };

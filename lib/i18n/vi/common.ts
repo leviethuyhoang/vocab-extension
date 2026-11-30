@@ -87,8 +87,12 @@ export default {
   "card.noMeaning": "Chưa có nghĩa.",
   "card.tagFilter": "Mở sổ đầy đủ, lọc theo tag này",
 
-  "export.csvHeader": "Từ,Nghĩa,Tag,Ngữ cảnh,Nguồn,Số lần lưu,Ngày lưu",
+  "export.csvHeader": "Từ,Nghĩa,Tag,Ngữ cảnh,Nguồn,Số lần lưu,Ngày lưu,Ảnh",
   "export.fileName": "tu-vung",
+  "export.templateName": "mau-nhap-tu-vung",
+  "export.templateRow1": "apple|quả táo|trái cây, cơ bản|She ate an apple for breakfast.|https://example.com/bai-doc|||https://upload.wikimedia.org/wikipedia/commons/1/15/Red_Apple.jpg",
+  "export.templateRow2": "take off|cất cánh; cởi (quần áo)|cụm động từ|The plane took off on time.||||",
+  "export.templateRow3": "serendipity|sự tình cờ may mắn|||||",
 
   "msg.noResponse": "Background không phản hồi. Hãy tải lại extension.",
   "msg.reloadPage": "Extension vừa được cập nhật. Hãy tải lại trang (F5).",

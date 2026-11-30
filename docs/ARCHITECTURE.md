@@ -151,11 +151,11 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
 ## Ảnh minh hoạ
 
 - Tự tìm **khi lưu từ** (tắt được trong Cài đặt): Wikipedia trước, rồi Openverse (ảnh giấy phép mở).
-  **Không** tự tìm khi mở trang sổ hay nhập file JSON: các từ đó tìm bằng nút "Tìm ảnh" trong menu ảnh, hoặc chọn
+  **Không** tự tìm khi mở trang sổ hay nhập file: các từ đó tìm bằng nút "Tìm ảnh" trong menu ảnh, hoặc chọn
   nhiều dòng rồi bấm "Tìm ảnh" trên thanh thao tác hàng loạt (lần lượt từng từ, có tiến độ và nút Dừng).
   Mở trang sổ chỉ dọn ảnh của các từ đã xoá (`IMAGE_CLEANUP`).
-- **Nhập file JSON có link ảnh**: `"image": "https://…"`, `"imageUrl": "https://…"` hoặc dạng file sao lưu
-  (`image.current.src`, giữ nguồn / ghi công). Nhập xong, trang sổ tải lần lượt (`IMAGE_IMPORT`, tiến độ + nút Dừng
+- **Nhập file có link ảnh**: cột "Ảnh" / "Image" của CSV (file sao lưu còn có cột `imageCredit`, `imagePage`,
+  `imageSource` để giữ nguồn / ghi công); JSON sao lưu của bản cũ: `image.current.src`. Nhập xong, trang sổ tải lần lượt (`IMAGE_IMPORT`, tiến độ + nút Dừng
   trong thông báo); link hỏng / trang chặn tải thì bỏ qua và báo số ảnh không tải được. Ảnh tự tải lên không có
   link nên không khôi phục được từ file sao lưu.
   Hàng đợi bền: `importWords` ghi link vào store `pending`; mỗi ảnh tải xong (hoặc lỗi riêng ảnh đó) thì bị xoá khỏi
@@ -168,6 +168,18 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
 - Giới hạn khi tải (`download` trong `lib/background/images.ts`): 20 MB (đọc dần, dừng ngay khi vượt),
   50 megapixel (đọc kích thước từ đầu file trước khi giải nén), 20 giây. Ảnh lưu lại luôn là 480px WebP.
 
+## Xuất, sao lưu và nhập (CSV)
+
+- `exportCsv` (`lib/words.ts`): các cột dễ đọc theo ngôn ngữ giao diện (Từ, Nghĩa, Tag, Ngữ cảnh, Nguồn, Số lần lưu,
+  Ngày lưu `YYYY-MM-DD HH:mm`, Ảnh), rồi các cột sao lưu tên tiếng Anh cố định (`EXTRA_COLUMNS` trong `lib/csv.ts`):
+  `title, lang, meaningAuto, imageCredit, imagePage, imageSource, review, dict` (review / dict là JSON trong ô).
+  "Xuất CSV" = danh sách đang lọc, "Sao lưu toàn bộ" = cả sổ; cùng một định dạng. Có BOM để Excel đọc đúng tiếng Việt.
+- `csvTemplate`: file mẫu (tiêu đề cột + 3 dòng ví dụ) để tự điền.
+- `csvToWords` (`lib/csv.ts`, chạy ở trang sổ): nhận dấu phân cách `,` `;` hoặc Tab, ô trong ngoặc kép (cả xuống dòng);
+  tên cột tiếng Việt / tiếng Anh, không phân biệt dấu và hoa thường; ngày dạng ISO hoặc `dd/mm/yyyy`.
+  Không có dòng tiêu đề nào nhận ra thì cột 1 = từ, cột 2 = nghĩa. Kết quả gửi `IMPORT` như trước.
+- Nút nhập vẫn nhận file `.json` sao lưu của bản cũ.
+
 ## Thẻ tra từ khi bôi đen
 
 - `entrypoints/content/LookupCard.svelte`: phiên âm, từ loại, định nghĩa, ngữ cảnh, ví dụ, từ đồng nghĩa,
@@ -178,6 +190,6 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
 
 Bản mới có ID khác nên không thấy sổ cũ:
 
-1. Ở bản cũ: mở sổ đầy đủ → **Sao lưu JSON**.
+1. Ở bản cũ: mở sổ đầy đủ → **Sao lưu JSON** (bản cũ chỉ có JSON).
 2. Gỡ bản cũ khỏi `chrome://extensions`.
-3. Cài bản mới, mở sổ đầy đủ → **Nhập JSON**. Tag, phiên âm và tiến độ ôn tập được giữ nguyên.
+3. Cài bản mới, mở sổ đầy đủ → **Dữ liệu → Nhập CSV** rồi chọn file `.json` đó. Tag, phiên âm và tiến độ ôn tập được giữ nguyên.

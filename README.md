@@ -42,9 +42,9 @@ The interface is available in Vietnamese and English.*
 |---|---|
 | ![Thẻ tra từ](docs/screenshots/lookup.png) | ![Bảng nổi](docs/screenshots/floating-panel.png) |
 
-| Ôn tập flashcard | Popup |
+| Ôn tập flashcard | Popup: cài đặt nhanh |
 |---|---|
-| ![Ôn tập](docs/screenshots/review.png) | ![Popup](docs/screenshots/popup.png) |
+| ![Ôn tập](docs/screenshots/review.png) | ![Popup cài đặt](docs/screenshots/popup.png) |
 
 ## Cài đặt
 

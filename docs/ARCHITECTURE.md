@@ -12,7 +12,7 @@ entrypoints/
   content/FloatingUI.svelte, LookupCard.svelte   Bảng nổi + thẻ tra từ (bản đầy đủ)
   floating-ui.ts         Bảng nổi đầy đủ — chỉ được import() khi người dùng bấm lần đầu
   offscreen/             Trang ẩn phát âm thanh (service worker không có <audio>)
-  popup/                 Popup khi bấm icon extension
+  popup/                 Popup khi bấm icon extension (chỉ có Cài đặt)
   vocab/                 Sổ đầy đủ: menu Dữ liệu cạnh tiêu đề, lọc, bảng, thao tác hàng loạt
   review/                Ôn tập flashcard
   guide/                 Hướng dẫn lấy API key (guide.html#google)
@@ -81,7 +81,7 @@ khoảng 80 ms. Sổ kiểu cũ (một mảng `words`) được tự chuyển �
 
 ## Tìm kiếm
 
-`lib/search.ts`, dùng ở trang sổ, popup và bảng nổi; lọc và xếp hạng ngay trong bộ nhớ (không chỉ mục):
+`lib/search.ts`, dùng ở trang sổ và bảng nổi; lọc và xếp hạng ngay trong bộ nhớ (không chỉ mục):
 
 - **Bỏ dấu**: so trên chữ đã chuẩn hoá (chữ thường, bỏ dấu, "đ" → "d"). Gõ có dấu thì khớp đúng cả dấu được ưu tiên.
 - **Xếp hạng**: khớp đúng cả từ > khớp đầu từ > khớp đầu một chữ > chứa bên trong; khớp ở từ > nghĩa > tag.

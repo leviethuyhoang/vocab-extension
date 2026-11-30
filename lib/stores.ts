@@ -32,6 +32,19 @@ function wordsStore() {
   let ready = false;
   let missed = false; // có thay đổi trong lúc đang tải lần đầu → tải lại cho chắc
   const publish = () => store.set(order.map((id) => map.get(id)).filter((w): w is Word => !!w));
+  // Nhiều thay đổi đến dồn dập (vd. đang tải hàng nghìn ảnh, mỗi ảnh lưu xong là một thay đổi): gộp lại
+  // thành một lần cập nhật mỗi khung hình, để giao diện không phải tính lại cả sổ sau từng thay đổi.
+  let pending = false;
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    const run = () => {
+      pending = false;
+      publish();
+    };
+    if (typeof requestAnimationFrame === "function" && typeof document !== "undefined" && !document.hidden) requestAnimationFrame(run);
+    else setTimeout(run, 16);
+  };
 
   async function reload() {
     const all = await chrome.storage.local.get(null);
@@ -67,7 +80,7 @@ function wordsStore() {
         dirty = true;
       }
     }
-    if (dirty && ready) publish();
+    if (dirty && ready) schedule();
     else if (dirty) missed = true;
   });
   return { subscribe: store.subscribe, loaded: { subscribe: loaded.subscribe } };

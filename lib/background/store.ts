@@ -20,6 +20,17 @@ export function enqueue<T>(fn: () => Promise<T>): Promise<T> {
   return p;
 }
 
+/**
+ * JSON với các trường xếp theo bảng chữ cái. chrome.storage tự sắp xếp trường của object khi lưu
+ * (ghi {word, meaning, id} → đọc / onChanged ra {id, meaning, word}), nên phải so bằng dạng này;
+ * so bằng JSON.stringify thường thì lần ghi của chính mình bị coi là "ghi từ nơi khác" → đọc lại cả sổ.
+ */
+function canon(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]])) : v
+  );
+}
+
 // ---------- Bản đã lưu, giữ trong bộ nhớ ----------
 let ids: string[] | null = null; // thứ tự các từ
 let saved = new Map<string, string>(); // id → JSON của từ đã lưu (để biết từ nào đổi)
@@ -40,7 +51,7 @@ async function load() {
     if (legacy !== undefined) await chrome.storage.local.remove(LEGACY_KEY); // đã chuyển xong, còn sót mảng cũ
     const order = (Array.isArray(all[WORD_IDS_KEY]) ? all[WORD_IDS_KEY] : []) as string[];
     ids = order.filter((id) => all[WORD_PREFIX + id]);
-    saved = new Map(ids.map((id) => [id, JSON.stringify(all[WORD_PREFIX + id])]));
+    saved = new Map(ids.map((id) => [id, canon(all[WORD_PREFIX + id])]));
     // Dọn mục "w:<id>" không còn trong thứ tự (vd. ghi bị ngắt giữa chừng).
     const keep = new Set(ids);
     const orphans = Object.keys(all).filter((k) => k.startsWith(WORD_PREFIX) && !keep.has(k.slice(WORD_PREFIX.length)));
@@ -58,7 +69,10 @@ async function write(words: Word[], all = false) {
   const changes: Record<string, unknown> = {};
   for (const w of words) {
     if (next.has(w.id)) continue; // trùng id (dữ liệu hỏng): giữ bản đầu
-    const json = JSON.stringify(w);
+    // Đường tắt: từ đọc ra bằng getWords (đã xếp trường) mà không bị sửa thì JSON.stringify trùng y bản đã lưu,
+    // khỏi phải sắp xếp trường lại. Chỉ từ mới / đã sửa mới tính canon().
+    const plain = JSON.stringify(w);
+    const json = plain === saved.get(w.id) ? plain : canon(w);
     next.set(w.id, json);
     if (all || saved.get(w.id) !== json) changes[WORD_PREFIX + w.id] = w;
   }
@@ -91,7 +105,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         ? newValue !== undefined
         : key === WORD_IDS_KEY
           ? JSON.stringify(newValue ?? []) !== JSON.stringify(ids)
-          : key.startsWith(WORD_PREFIX) && (newValue === undefined ? saved.has(key.slice(WORD_PREFIX.length)) : saved.get(key.slice(WORD_PREFIX.length)) !== JSON.stringify(newValue));
+          : key.startsWith(WORD_PREFIX) && (newValue === undefined ? saved.has(key.slice(WORD_PREFIX.length)) : saved.get(key.slice(WORD_PREFIX.length)) !== canon(newValue));
     if (foreign) {
       ids = null;
       saved = new Map();
@@ -130,7 +144,7 @@ export async function patchWord(id: string | undefined, fn: (w: Word) => boolean
   if (!id || !json) return undefined;
   const w = JSON.parse(json) as Word;
   if (fn(w) === false) return undefined;
-  const next = JSON.stringify(w);
+  const next = canon(w);
   if (next !== json) {
     saved.set(id, next); // trước khi ghi (xem write())
     try {

@@ -62,13 +62,15 @@
 <li class="flex gap-2.5 rounded-lg border bg-card px-3 py-2 text-sm">
   {#if w.image?.status === "ok"}<ImageMenu {w} size="size-12" {onerror} />{/if}
   <div class="min-w-0 flex-1">
-  <div class="flex items-center gap-1">
-    <span class="text-[15px] font-bold"><SearchMark text={w.word} {query} /></span>
-    <LangBadge lang={w.lang} />
-    {#if phoneticOf(w, $accent)}<span class="text-xs text-muted-foreground">{phoneticOf(w, $accent)}</span>{/if}
-    <SpeakButton word={w.word} id={w.id} class="size-7" />
-    {#if w.count > 1}<span class="text-xs text-muted-foreground">×{w.count}</span>{/if}
-    <span class="flex-1"></span>
+  <!-- Từ / cụm từ dài: phần chữ tự xuống dòng (ngắt giữa từ nếu cần), các nút sửa / xoá luôn ở góc phải. -->
+  <div class="flex items-start gap-1">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1">
+      <span class="min-w-0 text-[15px] leading-snug font-bold [overflow-wrap:anywhere]"><SearchMark text={w.word} {query} /></span>
+      <LangBadge lang={w.lang} />
+      {#if phoneticOf(w, $accent)}<span class="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">{phoneticOf(w, $accent)}</span>{/if}
+      <SpeakButton word={w.word} id={w.id} class="size-7 shrink-0" />
+      {#if w.count > 1}<span class="text-xs text-muted-foreground">×{w.count}</span>{/if}
+    </div>
     <IconButton label={$t("card.editMeaning")} size="icon-xs" class="text-muted-foreground" onclick={startEdit}><Pencil /></IconButton>
     <IconButton
       label={$t("card.delete", { word: w.word })}
@@ -95,7 +97,7 @@
     />
   {:else if w.meaning}
     <div class="mt-0.5 flex items-center gap-0.5">
-      <span class="min-w-0"><SearchMark text={w.meaning} {query} />{#if w.meaningAuto}<AutoBadge />{/if}</span>
+      <span class="min-w-0 [overflow-wrap:anywhere]"><SearchMark text={w.meaning} {query} />{#if w.meaningAuto}<AutoBadge />{/if}</span>
       <SpeakButton word={w.meaning} lang="target" label={$t("speak.meaningLabel", { text: w.meaning })} class="size-6 shrink-0" />
     </div>
   {:else}
@@ -113,10 +115,10 @@
   {/if}
 
   {#if w.context}
-    <div class="mt-1 text-xs text-muted-foreground italic"><Highlight text={w.context} word={w.word} {query} /></div>
+    <div class="mt-1 text-xs text-muted-foreground italic [overflow-wrap:anywhere]"><Highlight text={w.context} word={w.word} {query} /></div>
   {/if}
 
-  <div class="mt-1 text-[11px] text-muted-foreground">
+  <div class="mt-1 text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
     {#if isHttpUrl(w.url)}
       <a href={w.url} target="_blank" rel="noopener" title={w.title || w.url} class="text-brand-text hover:underline">{hostOf(w.url)}</a> ·
     {/if}

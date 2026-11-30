@@ -100,7 +100,7 @@
   </Table.Cell>
 
   <!-- Từ + phát âm + số lần lưu + phiên âm -->
-  <Table.Cell class="w-[22%] whitespace-normal">
+  <Table.Cell class="w-[22%] whitespace-normal [overflow-wrap:anywhere]">
     <div class="flex items-start gap-2.5">
     <ImageMenu {w} size="size-11" {onerror} />
     <div class="min-w-0">
@@ -108,7 +108,7 @@
       {#if editing === "word"}
         <input bind:this={input} bind:value={draft} maxlength={MAX_WORD_LEN} class={inputClass} onkeydown={keys} onblur={() => finish(true)} />
       {:else}
-        <button type="button" class={cn("text-[15px] font-bold", editable)} title={$t("vocab.row.clickToEdit")} onclick={() => edit("word")}><SearchMark text={w.word} {query} /></button>
+        <button type="button" class={cn("min-w-0 text-left text-[15px] font-bold", editable)} title={$t("vocab.row.clickToEdit")} onclick={() => edit("word")}><SearchMark text={w.word} {query} /></button>
         <LangBadge lang={w.lang} />
         <SpeakButton word={w.word} id={w.id} class="size-7" />
         <!-- Luyện phát âm chấm theo tiếng Anh -->
@@ -122,7 +122,7 @@
   </Table.Cell>
 
   <!-- Nghĩa + tag -->
-  <Table.Cell class="w-[24%] whitespace-normal">
+  <Table.Cell class="w-[24%] whitespace-normal [overflow-wrap:anywhere]">
     {#if editing === "meaning"}
       <input bind:this={input} bind:value={draft} placeholder={$t("vocab.row.meaningPlaceholder")} class={inputClass} onkeydown={keys} onblur={() => finish(true)} />
     {:else}
@@ -167,11 +167,11 @@
     </div>
   </Table.Cell>
 
-  <Table.Cell class="text-[13px] whitespace-normal text-muted-foreground italic">
+  <Table.Cell class="text-[13px] whitespace-normal text-muted-foreground italic [overflow-wrap:anywhere]">
     {#if w.context}<Highlight text={w.context} word={w.word} {query} />{/if}
   </Table.Cell>
 
-  <Table.Cell class="w-[12%] text-[13px] whitespace-normal">
+  <Table.Cell class="w-[12%] text-[13px] whitespace-normal [overflow-wrap:anywhere]">
     {#if isHttpUrl(w.url)}
       <a href={w.url} target="_blank" rel="noopener" title={w.title || w.url} class="break-all text-brand-text hover:underline">{hostOf(w.url)}</a>
     {/if}

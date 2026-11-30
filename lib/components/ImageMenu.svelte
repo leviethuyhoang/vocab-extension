@@ -3,6 +3,7 @@
   // và tự đặt ảnh: "Tải ảnh lên", dán link ảnh, dán ảnh / link (Ctrl+V) khi menu đang mở,
   // hoặc kéo thả ảnh vào menu / vào ô ảnh nhỏ.
   // Ảnh do máy tự tìm (Wikipedia / Openverse) nên đôi khi sai nghĩa: menu này để sửa nhanh.
+  import Check from "@lucide/svelte/icons/check";
   import ImageIcon from "@lucide/svelte/icons/image";
   import ImageOff from "@lucide/svelte/icons/image-off";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -11,7 +12,8 @@
   import Link from "@lucide/svelte/icons/link";
   import Upload from "@lucide/svelte/icons/upload";
   import * as Popover from "@/lib/components/ui/popover";
-  import { Button } from "@/lib/components/ui/button";
+  import { buttonVariants } from "@/lib/components/ui/button";
+  import IconButton from "./IconButton.svelte";
   import { Input } from "@/lib/components/ui/input";
   import WordPicture from "./WordPicture.svelte";
   import { t, type MessageKey } from "@/lib/i18n";
@@ -186,10 +188,19 @@
         <Link class="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input bind:value={link} type="url" placeholder={$t("image.linkPlaceholder")} aria-label={$t("image.link")} class="h-8 pl-7 text-xs" />
       </div>
-      <Button type="submit" size="sm" variant="outline" disabled={busy || !link.trim()}>{$t("image.useLink")}</Button>
+      <!-- Chỉ có icon; chữ hiện ở tooltip (TooltipHost đọc data-tip). Nút submit nên không dùng IconButton. -->
+      <button
+        type="submit"
+        class={buttonVariants({ variant: "outline", size: "icon-sm" })}
+        disabled={busy || !link.trim()}
+        aria-label={$t("image.useLink")}
+        data-tip={$t("image.useLink")}
+      >
+        <Check />
+      </button>
     </form>
 
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap gap-1.5">
       {#if !inPopup}
         <input
           bind:this={fileInput}
@@ -202,23 +213,21 @@
             input.value = ""; // chọn lại cùng file vẫn chạy
           }}
         />
-        <Button size="sm" disabled={busy} onclick={() => fileInput?.click()}>
-          <Upload /> {$t("image.upload")}
-        </Button>
+        <IconButton label={$t("image.upload")} variant="default" disabled={busy} onclick={() => fileInput?.click()}>
+          <Upload />
+        </IconButton>
       {/if}
       {#if has}
-        <Button size="sm" variant="outline" disabled={busy} onclick={() => run(more ? "IMAGE_NEXT" : "IMAGE_FIND")}>
+        <IconButton label={$t("image.next")} variant="outline" disabled={busy} onclick={() => run(more ? "IMAGE_NEXT" : "IMAGE_FIND")}>
           {#if busy}<LoaderCircle class="animate-spin" />{:else}<RefreshCw />{/if}
-          {$t("image.next")}
-        </Button>
-        <Button size="sm" variant="ghost" class="text-muted-foreground hover:text-destructive" disabled={busy} onclick={() => run("IMAGE_REMOVE")}>
-          <ImageOff /> {$t("image.remove")}
-        </Button>
+        </IconButton>
+        <IconButton label={$t("image.remove")} variant="outline" class="text-muted-foreground hover:text-destructive" disabled={busy} onclick={() => run("IMAGE_REMOVE")}>
+          <ImageOff />
+        </IconButton>
       {:else}
-        <Button size="sm" variant="outline" disabled={busy} onclick={() => run("IMAGE_FIND")}>
+        <IconButton label={$t("image.find")} variant="outline" disabled={busy} onclick={() => run("IMAGE_FIND")}>
           {#if busy}<LoaderCircle class="animate-spin" />{:else}<Search />{/if}
-          {$t("image.find")}
-        </Button>
+        </IconButton>
       {/if}
     </div>
   </Popover.Content>

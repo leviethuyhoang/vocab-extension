@@ -367,12 +367,13 @@
           </div>
         {/snippet}
         {#snippet wordBlock(big: boolean, start: boolean)}
-          <div class={cn("flex flex-col", start ? "items-center sm:items-start" : "items-center")}>
-            <div class="flex items-center gap-1">
-              <span class={cn("font-bold", big ? "text-4xl" : "text-xl")}>{w!.word}</span>
-              <SpeakButton word={w!.word} id={w!.id} />
+          <div class={cn("flex max-w-full flex-col", start ? "items-center sm:items-start" : "items-center")}>
+            <div class="flex max-w-full items-center gap-1">
+              <!-- Từ rất dài thì ngắt dòng giữa từ, không đẩy thẻ rộng ra -->
+              <span class={cn("min-w-0 leading-tight font-bold [overflow-wrap:anywhere]", big ? "text-4xl" : "text-xl")}>{w!.word}</span>
+              <SpeakButton word={w!.word} id={w!.id} class="shrink-0" />
             </div>
-            {#if phoneticOf(w!, $accent)}<div class="text-muted-foreground">{phoneticOf(w!, $accent)}</div>{/if}
+            {#if phoneticOf(w!, $accent)}<div class="max-w-full text-muted-foreground [overflow-wrap:anywhere]">{phoneticOf(w!, $accent)}</div>{/if}
           </div>
         {/snippet}
         {#snippet front()}
@@ -383,12 +384,12 @@
             {@render wordBlock(true, false)}
           {:else}
             {@render meaningLine("text-2xl font-semibold")}
-            {#if w!.context}<p class="max-w-xl text-sm text-muted-foreground italic"><Highlight text={w!.context} word={w!.word} mask /></p>{/if}
+            {#if w!.context}<p class="max-w-xl text-sm text-muted-foreground italic [overflow-wrap:anywhere]"><Highlight text={w!.context} word={w!.word} mask /></p>{/if}
           {/if}
         {/snippet}
         {#snippet meaningLine(cls: string, start = false)}
-          <div class={cn("flex items-center justify-center gap-1", start && "sm:justify-start")}>
-            <span class={cls}>{w!.meaning}</span>
+          <div class={cn("flex max-w-full items-center justify-center gap-1", start && "sm:justify-start")}>
+            <span class={cn("min-w-0 [overflow-wrap:anywhere]", cls)}>{w!.meaning}</span>
             {#if w!.meaning}<SpeakButton word={w!.meaning} lang="target" label={$t("speak.meaningLabel", { text: w!.meaning })} class="shrink-0" />{/if}
           </div>
         {/snippet}
@@ -401,7 +402,7 @@
             {@render meaningLine("text-lg text-muted-foreground", !!pic)}
           {/if}
           {#if w!.context}
-            <p class={cn("max-w-xl text-sm text-muted-foreground italic", pic && "line-clamp-4")} title={w!.context}>
+            <p class={cn("max-w-xl text-sm text-muted-foreground italic [overflow-wrap:anywhere]", pic && "line-clamp-4")} title={w!.context}>
               <Highlight text={w!.context} word={w!.word} />
             </p>
           {/if}

@@ -41,3 +41,333 @@
     0 26px 44px -12px color-mix(in srgb, var(--brand, #2563eb) 50%, rgb(0 0 0 / 0.4));
   transition: background-color 0.15s, scale 0.15s, box-shadow 0.2s;
 }
+
+/* ---------- Thú cưng (nút nổi khi chọn mèo / chó trong Cài đặt "fabIcon"; SVG + điều khiển tư thế ở lib/content/fab.ts) ----------
+   Nút không còn hình tròn: chỉ có chú mèo đứng trên bóng của nó. Tư thế đổi theo data-pose trên <svg>:
+   sit (ngồi), stand (đứng), wave (vẫy tay), sleep (ngủ gật), alert (dấu ! để báo / nhắc). */
+.vs-fab[data-icon="pet"] {
+  border-radius: 0 !important; /* vùng bấm vuông: bấm vào chân / đuôi ở góc vẫn ăn */
+  --fab-shadow: 0 0 0 0 transparent;
+  --fab-ring: 0 0 0 0 transparent;
+  background: transparent !important;
+  align-items: flex-end;
+  overflow: visible;
+}
+.vs-fab[data-icon="pet"]:hover {
+  --fab-shadow: 0 0 0 0 transparent;
+}
+/* Cỡ thú cưng: nút (vùng bấm) to / nhỏ theo --pet-scale (đặt từ Cài đặt), hình phóng theo, đứng trên đáy nút. */
+.vs-fab[data-icon="pet"] .vs-fab-badge {
+  /* Bám cạnh tai phải của con vật (vị trí tai đổi theo cỡ). */
+  top: calc(4px * var(--pet-scale, 1) - 16px);
+  right: calc(8px * var(--pet-scale, 1) - 10px);
+}
+/* Màu lông: mặc định đen trắng; Cài đặt đặt các biến này lên nút (petColorVars trong lib/content/fab.ts). */
+.vs-fab[data-icon="pet"] {
+  --pet-fur: #2f2f37;
+  --pet-line: #111114;
+  --pet-ear: #575760;
+  --pet-eye-line: #fff;
+}
+.vs-pet {
+  --pet-ink: #24242c;
+  flex-shrink: 0;
+  margin: 0 -2px -4px;
+  scale: var(--pet-scale, 1);
+  transform-origin: 50% calc(100% - 4px);
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.15));
+}
+.vs-pet * {
+  transform-box: view-box;
+}
+.vs-pet-ear {
+  fill: var(--pet-ear);
+  stroke: var(--pet-line);
+  stroke-width: 0.9;
+}
+.vs-pet-patch {
+  fill: color-mix(in srgb, var(--pet-ear) 55%, var(--pet-fur));
+}
+.vs-pet-tongue {
+  fill: #ff7b9c;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+/* Tai chó cụp: lắc nhẹ khi vui, dựng lên khi báo. */
+.vs-pet[data-pet="dog"] .vs-pet-ear-l {
+  transform-origin: 15px 18px;
+  transition: transform 0.3s;
+}
+.vs-pet[data-pet="dog"] .vs-pet-ear-r {
+  transform-origin: 33px 18px;
+  transition: transform 0.3s;
+}
+.vs-pet-fur {
+  fill: var(--pet-fur);
+  stroke: var(--pet-line);
+  stroke-width: 0.9;
+}
+.vs-pet-white {
+  fill: #fff;
+}
+.vs-pet-pink {
+  fill: #ffb3c7;
+}
+.vs-pet-ink {
+  fill: var(--pet-ink);
+}
+.vs-pet-stroke {
+  fill: none;
+  stroke: var(--pet-ink);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.vs-pet-shadow {
+  fill: rgb(0 0 0 / 0.2);
+  transform-origin: 24px 52.6px;
+  transition: transform 0.35s;
+}
+.vs-pet-tail-line,
+.vs-pet-tail-fill {
+  fill: none;
+  stroke-linecap: round;
+}
+.vs-pet[data-pet="dog"] .vs-pet-tail {
+  transform-origin: 31.5px 47px;
+}
+.vs-pet-tail-line {
+  stroke: var(--pet-line);
+  stroke-width: 5.4;
+}
+.vs-pet-tail-fill {
+  stroke: var(--pet-fur);
+  stroke-width: 3.6;
+}
+.vs-pet-tail {
+  transform-origin: 31px 48.5px;
+  animation: vs-pet-tail 3.2s ease-in-out infinite;
+}
+.vs-pet-legs {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.vs-pet-upper,
+.vs-pet-head,
+.vs-pet-arm {
+  transition: transform 0.4s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+.vs-pet-breath {
+  transform-origin: 24px 51.5px;
+  animation: vs-pet-breathe 2.6s ease-in-out infinite;
+}
+.vs-pet-head {
+  transform-origin: 24px 35px;
+}
+.vs-pet-arm-l {
+  transform-origin: 18.8px 39px;
+}
+.vs-pet-arm-r {
+  transform-origin: 29.2px 39px;
+}
+.vs-pet-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: vs-pet-blink 4.8s infinite;
+}
+.vs-pet-happy.vs-pet-stroke,
+.vs-pet-closed.vs-pet-stroke {
+  stroke: var(--pet-eye-line, #24242c); /* nét mắt nằm trên lông: lông tối thì trắng */
+}
+.vs-pet-happy,
+.vs-pet-closed,
+.vs-pet-z,
+.vs-pet-alert {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.vs-pet-z {
+  fill: var(--pet-ear);
+  font: 700 7px/1 system-ui, sans-serif;
+}
+.vs-pet-alert circle {
+  fill: #ef4444;
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+.vs-pet-alert text {
+  fill: #fff;
+  font: 800 8px/1 system-ui, sans-serif;
+  text-anchor: middle;
+}
+
+/* Đứng: nửa trên nhấc lên, lộ hai chân. */
+.vs-pet[data-pose="stand"] .vs-pet-upper,
+.vs-pet[data-pose="alert"] .vs-pet-upper,
+.vs-fab[data-dragging] .vs-pet-upper {
+  transform: translateY(-7px);
+}
+.vs-pet[data-pose="stand"] .vs-pet-legs,
+.vs-pet[data-pose="alert"] .vs-pet-legs,
+.vs-fab[data-dragging] .vs-pet-legs {
+  opacity: 1;
+}
+.vs-pet[data-pose="stand"] .vs-pet-shadow,
+.vs-pet[data-pose="alert"] .vs-pet-shadow {
+  transform: scaleX(0.8);
+}
+
+/* Vẫy tay: tay phải giơ lên vẫy, nghiêng đầu, cười. */
+.vs-pet[data-pose="wave"] .vs-pet-arm-r {
+  animation: vs-pet-wave 0.45s ease-in-out infinite alternate;
+}
+.vs-pet[data-pose="wave"] .vs-pet-head {
+  transform: rotate(6deg);
+}
+
+/* Ngủ gật: gục đầu, nhắm mắt, thở chậm, chữ z bay lên. */
+.vs-pet[data-pose="sleep"] .vs-pet-head {
+  transform: translateY(2.5px) rotate(-8deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-breath {
+  animation-duration: 4s;
+}
+.vs-pet[data-pose="sleep"] .vs-pet-eyes {
+  opacity: 0;
+  animation: none;
+}
+.vs-pet[data-pose="sleep"] .vs-pet-closed {
+  opacity: 1;
+}
+.vs-pet[data-pose="sleep"] .vs-pet-z {
+  animation: vs-pet-z 2.4s ease-out infinite;
+}
+.vs-pet[data-pose="sleep"] .vs-pet-tail {
+  animation-play-state: paused;
+}
+
+/* Báo / nhắc: đứng thẳng, hai tay giơ lên, dấu ! nảy trên đầu. */
+.vs-pet[data-pose="alert"] .vs-pet-arm-l {
+  transform: rotate(150deg);
+}
+.vs-pet[data-pose="alert"] .vs-pet-arm-r {
+  transform: rotate(-150deg);
+}
+.vs-pet[data-pose="alert"] .vs-pet-alert {
+  opacity: 1;
+  animation: vs-pet-hop 0.6s ease-in-out infinite;
+}
+
+/* Cười híp mắt khi vẫy, khi bảng đang mở và khi bị kéo. */
+.vs-pet[data-pose="wave"] .vs-pet-eyes,
+.vs-fab[aria-expanded="true"] .vs-pet-eyes,
+.vs-fab[data-dragging] .vs-pet-eyes {
+  opacity: 0;
+}
+.vs-pet[data-pose="wave"] .vs-pet-tongue,
+.vs-pet[data-pose="alert"] .vs-pet-tongue,
+.vs-fab[aria-expanded="true"] .vs-pet-tongue,
+.vs-fab[data-dragging] .vs-pet-tongue,
+.vs-pet[data-pose="wave"] .vs-pet-happy,
+.vs-fab[aria-expanded="true"] .vs-pet-happy,
+.vs-fab[data-dragging] .vs-pet-happy {
+  opacity: 1;
+}
+.vs-fab[aria-expanded="true"] .vs-pet-closed,
+.vs-fab[data-dragging] .vs-pet-closed,
+.vs-fab[aria-expanded="true"] .vs-pet-z,
+.vs-fab[data-dragging] .vs-pet-z {
+  opacity: 0 !important;
+}
+
+/* Bị kéo: lủng lẳng lắc lư, hai tay giơ lên. */
+/* Đung đưa như con lắc treo ở đỉnh đầu (đúng điểm nắm khi kéo): góc --pet-tilt do swingPet() tính
+   (lò xo theo tốc độ kéo: trễ hơn chuột, dừng thì văng ngược rồi tắt dần). */
+.vs-pet-swing {
+  transform-origin: 24px 10px; /* = PET_GRAB_Y trong lib/content/fab.ts (đỉnh đầu khi bị kéo) */
+  rotate: var(--pet-tilt, 0deg); /* swingPet() tính góc theo từng khung hình (mô phỏng lò xo), không cần transition */
+}
+.vs-fab[data-dragging] .vs-pet-arm-l {
+  transform: rotate(140deg);
+}
+.vs-fab[data-dragging] .vs-pet-arm-r {
+  transform: rotate(-140deg);
+}
+.vs-fab[data-dragging] .vs-pet-shadow {
+  transform: scaleX(0.6);
+}
+
+@keyframes vs-pet-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.025, 0.975); }
+}
+@keyframes vs-pet-blink {
+  0%, 90%, 96%, 100% { transform: scaleY(1); }
+  93% { transform: scaleY(0.1); }
+}
+@keyframes vs-pet-tail {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes vs-pet-wave {
+  from { transform: rotate(-150deg); }
+  to { transform: rotate(-115deg); }
+}
+@keyframes vs-pet-z {
+  0% { opacity: 0; transform: translate(0, 4px) scale(0.6); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(4px, -4px) scale(1.2); }
+}
+@keyframes vs-pet-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-2.5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-pet,
+  .vs-pet * {
+    animation: none !important;
+  }
+}
+
+/* Chó: vui (vẫy tay / báo / bị kéo / bảng mở) thì vẫy đuôi tít, tai phe phẩy; báo thì dựng tai. */
+.vs-pet[data-pet="dog"][data-pose="wave"] .vs-pet-tail,
+.vs-pet[data-pet="dog"][data-pose="alert"] .vs-pet-tail,
+.vs-fab[aria-expanded="true"] .vs-pet[data-pet="dog"] .vs-pet-tail,
+.vs-fab[data-dragging] .vs-pet[data-pet="dog"] .vs-pet-tail {
+  animation: vs-pet-wag 0.22s ease-in-out infinite alternate;
+}
+.vs-pet[data-pet="dog"][data-pose="wave"] .vs-pet-ear-l {
+  animation: vs-pet-flap-l 0.45s ease-in-out infinite alternate;
+}
+.vs-pet[data-pet="dog"][data-pose="wave"] .vs-pet-ear-r {
+  animation: vs-pet-flap-r 0.45s ease-in-out infinite alternate;
+}
+.vs-pet[data-pet="dog"][data-pose="alert"] .vs-pet-ear-l {
+  transform: rotate(22deg);
+}
+.vs-pet[data-pet="dog"][data-pose="alert"] .vs-pet-ear-r {
+  transform: rotate(-22deg);
+}
+.vs-pet[data-pet="dog"][data-pose="sleep"] .vs-pet-ear-l {
+  transform: rotate(-8deg);
+}
+.vs-pet[data-pet="dog"][data-pose="sleep"] .vs-pet-ear-r {
+  transform: rotate(8deg);
+}
+@keyframes vs-pet-wag {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(14deg); }
+}
+@keyframes vs-pet-flap-l {
+  from { transform: rotate(0); }
+  to { transform: rotate(12deg); }
+}
+@keyframes vs-pet-flap-r {
+  from { transform: rotate(0); }
+  to { transform: rotate(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-pet * {
+    animation: none !important;
+  }
+}

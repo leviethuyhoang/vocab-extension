@@ -8,7 +8,7 @@
 import "@/assets/content-lite.css";
 import { fitsAutoLookup, pillPosition, readSelection, selectionForMessage, type Selected } from "@/lib/content/selection";
 import { bringToFront, setupTopLayer } from "@/lib/content/top-layer";
-import { droppedFab, FAB, placeFab as fabPlacement } from "@/lib/content/fab";
+import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorVars, petScale, swingPet, petSvg, placeFab as fabPlacement, startPet, type PetController } from "@/lib/content/fab";
 import { applyTheme, THEMES } from "@/lib/theme";
 import type { ResolvedTheme, Settings } from "@/lib/types";
 import { STATS_KEY, type WordStats } from "@/lib/word-keys";
@@ -47,6 +47,7 @@ export default defineContentScript({
     let pending: Selected | null = null;
     let fabPos = { right: 20, bottom: 20 };
     let handedOff = false;
+    let pet: PetController | null = null; // thú cưng trên nút nổi (lib/content/fab.ts)
     const cleanups: Array<() => void> = [];
     const on = <K extends keyof DocumentEventMap>(t: Document | Window, type: K, fn: (e: DocumentEventMap[K]) => void, opts?: AddEventListenerOptions) => {
       t.addEventListener(type, fn as EventListener, opts);
@@ -68,9 +69,8 @@ export default defineContentScript({
         fab = document.createElement("button");
         fab.type = "button";
         fab.className = "vl-fab vs-fab";
-        fab.innerHTML = svg(ICON_BOOK, 20);
         badge = document.createElement("span");
-        badge.className = "vl-badge";
+        badge.className = "vl-badge vs-fab-badge";
         fab.append(badge);
         wrap.append(pill, fab);
         container.append(wrap);
@@ -90,6 +90,18 @@ export default defineContentScript({
       fab.title = tx.fab;
       fab.setAttribute("aria-label", tx.name);
       fab.hidden = settings.showFab === false;
+      const icon = fabIconOf(settings);
+      fab.style.width = fab.style.height = `${fabSize(settings)}px`;
+      fab.style.setProperty("--pet-scale", String(petScale(settings)));
+      for (const [k, v] of Object.entries(petColorVars(settings))) fab.style.setProperty(k, v);
+      if (fab.dataset.kind !== icon) {
+        fab.dataset.kind = icon;
+        fab.dataset.icon = icon === "book" ? "book" : "pet";
+        fab.innerHTML = icon === "book" ? svg(ICON_BOOK, 20) : petSvg(icon);
+        fab.append(badge);
+        pet?.stop();
+        pet = icon === "book" ? null : startPet(fab);
+      }
       badge.textContent = total > 99 ? "99+" : String(total);
       badge.hidden = !total;
       const { right, bottom } = fabPlacement(settings, viewW(), viewH());
@@ -130,6 +142,7 @@ export default defineContentScript({
         await import(/* @vite-ignore */ chrome.runtime.getURL("/floating-ui.js"));
         handedOff = true;
         cleanups.forEach((f) => f());
+        pet?.stop();
         chrome.runtime.onMessage.removeListener(onMessage);
         ui.remove();
         globalThis.__vocabUiStart?.(action);
@@ -179,32 +192,46 @@ export default defineContentScript({
     // ---------- Nút nổi: kéo thả để di chuyển, bấm để mở bảng ----------
     let drag: { x: number; y: number; right: number; bottom: number; moved: boolean } | null = null;
     fab.addEventListener("mousedown", (e) => e.preventDefault());
+    // Thú cưng đi theo con trỏ có độ trễ (và lắc theo chuyển động thật của nó); nút tròn thì dính theo chuột.
+    let target = fabPos;
+    const follow = createFollower((p) => {
+      fabPos = p;
+      placeFab();
+      swingPet(fab, -p.right);
+    });
     fab.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       drag = { x: e.clientX, y: e.clientY, right: fabPos.right, bottom: fabPos.bottom, moved: false };
+      follow.start(fabPos);
       fab.setPointerCapture(e.pointerId);
     });
     fab.addEventListener("pointermove", (e) => {
       if (!drag) return;
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
+      let dx = e.clientX - drag.x;
+      let dy = e.clientY - drag.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
       if (!drag.moved) {
         drag.moved = true;
         fab.dataset.dragging = "";
+        // Thú cưng: nắm ở đầu (đầu nhảy tới dưới con trỏ), kéo tiếp tính từ điểm này.
+        const grab = grabByHead(settings, e.clientX, e.clientY, viewW(), viewH());
+        if (grab) Object.assign(drag, { x: e.clientX, y: e.clientY, ...grab }), (dx = dy = 0);
       }
-      fabPos = { right: clamp(drag.right - dx, 4, viewW() - FAB - 4), bottom: clamp(drag.bottom - dy, 4, viewH() - FAB - 4) };
-      placeFab();
+      const size = fabSize(settings);
+      target = { right: clamp(drag.right - dx, 4, viewW() - size - 4), bottom: clamp(drag.bottom - dy, 4, viewH() - size - 4) };
+      if (fab.dataset.icon === "pet") follow.to(target);
+      else (fabPos = target), placeFab();
     });
     const endDrag = (commit: boolean) => {
       if (!drag) return;
       const moved = drag.moved;
       drag = null;
+      follow.stop(); // nút đứng ở chỗ đang vẽ, rồi CSS cho trượt tới chỗ thả / mép
       delete fab.dataset.dragging;
       if (!commit) return;
       if (moved) {
         // Neo vào mép (nếu bật) rồi lưu vị trí (đọc cài đặt mới nhất rồi ghi, giống updateSettings của giao diện).
-        const pos = droppedFab(settings, fabPos, viewW());
+        const pos = droppedFab(settings, target, viewW());
         fabPos = { right: pos.right, bottom: pos.bottom };
         placeFab();
         chrome.storage.local.get("settings").then(({ settings: cur = {} }) => chrome.storage.local.set({ settings: { ...(cur as Settings), fabPos: pos } }));

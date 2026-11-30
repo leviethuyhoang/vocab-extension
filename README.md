@@ -16,7 +16,7 @@ The interface is available in Vietnamese and English.*
 - **Thẻ tra từ**: phiên âm, nghe phát âm, từ loại, định nghĩa tiếng Anh, câu bạn đang đọc, ví dụ, từ đồng nghĩa,
   bản dịch sang tiếng Việt (hoặc ngôn ngữ khác) chỉ với một nút.
 - Mỗi từ lưu kèm **câu ngữ cảnh** và **trang nguồn**.
-- Nút nổi ở góc màn hình (kéo thả được, tự neo vào mép trái / phải, chỉnh được khoảng cách tới mép hoặc tắt trong Cài đặt) mở bảng mini để thêm và tìm từ nhanh.
+- Nút nổi ở góc màn hình mở bảng mini để thêm và tìm từ nhanh. Nút có thể là thú cưng có hoạt hình (mèo hoặc chó: tự ngồi, đứng, vẫy tay, ngủ gật; kéo thì bị xách ở đỉnh đầu và đung đưa) hoặc nút tròn; chỉnh được cỡ, màu lông, tự neo vào mép trái / phải và khoảng cách tới mép trong Cài đặt.
 
 **Sổ từ vựng**
 - Tự dịch nghĩa khi lưu, tự thêm **phiên âm**, **ảnh minh hoạ** (Wikipedia, Openverse) — ảnh sai thì đổi, tải lên hoặc dán link.

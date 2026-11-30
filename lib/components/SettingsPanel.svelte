@@ -13,7 +13,7 @@
   import { Button } from "@/lib/components/ui/button";
   import { Label } from "@/lib/components/ui/label";
   import { Slider } from "@/lib/components/ui/slider";
-  import { FAB_EDGE, FAB_EDGE_MAX } from "@/lib/content/fab";
+  import { FAB_EDGE, FAB_EDGE_MAX, fabIconOf, PET_COLORS, PET_SIZE_MAX, PET_SIZE_MIN, petColorOf, type FabIcon } from "@/lib/content/fab";
   import { Switch } from "@/lib/components/ui/switch";
   import ChoiceSelect from "./ChoiceSelect.svelte";
   import GoogleCloudPanel from "./GoogleCloudPanel.svelte";
@@ -39,6 +39,7 @@
 
   const s = $derived($settings);
   const isCustom = $derived(s.accentColor === "custom" && HEX_COLOR.test(s.customAccent || ""));
+  const petColor = $derived(petColorOf(s));
   const chosenAccent = $derived(isCustom ? "custom" : s.accentColor && s.accentColor in THEME_ACCENTS ? s.accentColor : "blue");
 
   // Ô chọn ngôn ngữ: "Tự động (English)" cho biết trình duyệt đang được hiểu là ngôn ngữ nào.
@@ -126,6 +127,10 @@
   let rate = $state(1);
   $effect(() => {
     rate = s.speechRate ?? 1;
+  });
+  let petSize = $state(100);
+  $effect(() => {
+    petSize = s.fabPetSize ?? 100;
   });
   let fabEdge = $state(FAB_EDGE);
   $effect(() => {
@@ -503,6 +508,83 @@
     {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), variant === "page" ? $t("settings.lookupAutoHint") : "", false)}
     {@render toggleRow("showFab", $t("settings.showFab"), variant === "page" ? $t("settings.showFabHint") : "")}
     {#if on("showFab")}
+      <div class={cn(rowClass, variant === "page" && "mb-1")}>
+        <Label class={labelClass} for="set-fab-icon-{variant}">{$t("settings.fabIcon")}</Label>
+        <div class="min-w-0 flex-1"><ChoiceSelect
+          id="set-fab-icon-{variant}"
+          full
+          value={fabIconOf(s)}
+          options={[
+            { value: "cat", label: $t("settings.fabIconCat") },
+            { value: "dog", label: $t("settings.fabIconDog") },
+            { value: "book", label: $t("settings.fabIconBook") },
+          ]}
+          onchange={(v) => updateSettings({ fabIcon: v as FabIcon })}
+        /></div>
+      </div>
+      {#if fabIconOf(s) !== "book"}
+        <div class={cn(rowClass, variant === "page" && "mb-1")}>
+          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetSize")}</span>
+          <Slider
+            type="single"
+            bind:value={petSize}
+            min={PET_SIZE_MIN}
+            max={PET_SIZE_MAX}
+            step={10}
+            class="flex-1"
+            onValueCommit={(v: number) => updateSettings({ fabPetSize: Number(v) })}
+          />
+          <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{petSize}%</span>
+        </div>
+        <div class={cn(rowClass, variant === "page" && "mb-1")}>
+          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetColor")}</span>
+          <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={$t("settings.fabPetColor")}>
+            {#each [...Object.entries(PET_COLORS), ["accent", "var(--brand)"]] as [key, color] (key)}
+              {@const name = $t(`petColor.${key}` as MessageKey)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={petColor === key}
+                aria-label={name}
+                title={name}
+                class={cn(
+                  "size-5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform hover:scale-115 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3",
+                  petColor === key && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+                )}
+                style={key === "black" ? `background: linear-gradient(135deg, ${color} 0 50%, #fff 50%)` : `background: ${color}`}
+                onclick={() => updateSettings({ fabPetColor: key })}
+              ></button>
+            {/each}
+            <!-- Chấm cầu vồng: tự chọn màu lông bất kỳ (popup không mở được bảng màu → mở hộp Cài đặt của sổ) -->
+            <label
+              class={cn(
+                "relative size-5 cursor-pointer rounded-full transition-transform hover:scale-115 active:scale-95 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring",
+                petColor === "custom" && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+              )}
+              style="background: radial-gradient(circle, {petColor === 'custom' ? s.fabPetCustom : 'transparent'} 0 52%, transparent 54%), conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)"
+              title={variant === "popup" ? $t("settings.customColorPopup") : $t("settings.customColor")}
+            >
+              {#if variant === "page"}
+                <input
+                  type="color"
+                  class="absolute inset-0 size-full cursor-pointer opacity-0"
+                  aria-label={$t("settings.fabPetColorLabel")}
+                  value={petColor === "custom" ? s.fabPetCustom : "#f0994b"}
+                  onchange={(e) => updateSettings({ fabPetColor: "custom", fabPetCustom: (e.currentTarget as HTMLInputElement).value })}
+                />
+              {:else}
+                <button
+                  type="button"
+                  class="absolute inset-0 rounded-full"
+                  aria-label={$t("settings.customColorPopup")}
+                  onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") })}
+                ></button>
+              {/if}
+            </label>
+          </div>
+        </div>
+      {/if}
+      {#if variant === "page"}<p class="mb-3 text-xs text-muted-foreground">{$t("settings.fabIconHint")}</p>{/if}
       {@render toggleRow("fabSnap", $t("settings.fabSnap"), variant === "page" ? $t("settings.fabSnapHint") : "")}
       {#if on("fabSnap")}
         <div class={cn(rowClass, variant === "page" && "mb-3")}>

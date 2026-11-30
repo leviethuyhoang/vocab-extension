@@ -47,7 +47,7 @@
   import { searchWords } from "@/lib/search";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
-  import { droppedFab, FAB, placeFab } from "@/lib/content/fab";
+  import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorStyle, petScale, swingPet, petSvg, placeFab, startPet, type PetController } from "@/lib/content/fab";
 
   let {
     host,
@@ -155,36 +155,61 @@
   });
 
   let fabEl = $state<HTMLButtonElement | null>(null);
+  // Thú cưng trên nút nổi: tự đổi tư thế khi rảnh; sau này thông báo / nhắc nhở gọi pet.play(...).
+  const fabIcon = $derived(fabIconOf($settings));
+  const usePet = $derived(fabIcon !== "book");
+  const size = $derived(fabSize($settings)); // cạnh vùng bấm (thú cưng to / nhỏ theo Cài đặt)
+  let pet: PetController | null = null;
+  $effect(() => {
+    if (!fabEl || !usePet) return;
+    void fabIcon; // đổi con vật thì khởi động lại (SVG mới)
+    const p = startPet(fabEl);
+    pet = p;
+    return () => (p.stop(), (pet = null));
+  });
   let drag: { x: number; y: number; right: number; bottom: number; moved: boolean } | null = null;
   let dragging = $state(false);
 
+  // Thú cưng đi theo con trỏ có độ trễ (và lắc theo chuyển động thật của nó); nút tròn thì dính theo chuột.
+  let target = { right: 20, bottom: 20 };
+  const follow = createFollower((p) => {
+    fabPos = p;
+    if (fabEl) swingPet(fabEl, -p.right);
+  });
   function pointerDown(e: PointerEvent) {
     if (e.button !== 0) return;
     drag = { x: e.clientX, y: e.clientY, right: fabPos.right, bottom: fabPos.bottom, moved: false };
+    follow.start(fabPos);
     fabEl?.setPointerCapture(e.pointerId);
   }
   function pointerMove(e: PointerEvent) {
     if (!drag) return;
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
+    let dx = e.clientX - drag.x;
+    let dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return; // di chuột quá 5px mới tính là kéo
     if (!drag.moved) {
       drag.moved = true;
       dragging = true;
       open = false;
+      // Thú cưng: nắm ở đầu (đầu nhảy tới dưới con trỏ), kéo tiếp tính từ điểm này.
+      const grab = grabByHead($settings, e.clientX, e.clientY, viewport.w, viewport.h);
+      if (grab) Object.assign(drag, { x: e.clientX, y: e.clientY, ...grab }), (dx = dy = 0);
     }
-    fabPos = {
-      right: clamp(drag.right - dx, 4, viewport.w - FAB - 4),
-      bottom: clamp(drag.bottom - dy, 4, viewport.h - FAB - 4),
+    target = {
+      right: clamp(drag.right - dx, 4, viewport.w - size - 4),
+      bottom: clamp(drag.bottom - dy, 4, viewport.h - size - 4),
     };
+    if (usePet) follow.to(target);
+    else fabPos = target;
   }
   function pointerUp() {
     if (!drag) return;
     const moved = drag.moved;
     drag = null;
+    follow.stop(); // nút đứng ở chỗ đang vẽ, rồi CSS cho trượt tới chỗ thả / mép
     dragging = false;
     if (moved) {
-      const pos = droppedFab($settings, fabPos, viewport.w);
+      const pos = droppedFab($settings, target, viewport.w);
       fabPos = { right: pos.right, bottom: pos.bottom };
       updateSettings({ fabPos: pos });
     }
@@ -200,15 +225,17 @@
   // (kể cả khi cài đặt đọc xong sau khi bảng đã mở, hay khi đổi kích thước cửa sổ).
   const panelStyle = $derived.by(() => {
     const { w: vw, h: vh } = viewport;
-    const top = vh - fabPos.bottom - FAB;
+    const top = vh - fabPos.bottom - size;
     const right = vw - fabPos.right;
     const w = Math.min(PANEL_W, vw - 16); // co lại trên cửa sổ hẹp
     // Bảng canh mép phải theo nút; nút sát trái thì bảng canh mép trái theo nút.
     const left = clamp(right - w, 8, vw - w - 8);
     // Nút ở nửa dưới màn hình thì bảng mở lên trên, và ngược lại.
+    // Thú cưng nhô lên trên vùng bấm (đầu + huy hiệu, theo cỡ): chừa thêm chỗ để bảng không đè lên.
+    const above = usePet ? Math.round(14 * petScale($settings)) : 0;
     return top > vh / 2
-      ? `width:${w}px;left:${left}px;bottom:${vh - top + 8}px;height:${Math.min(520, top - 16)}px`
-      : `width:${w}px;left:${left}px;top:${top + FAB + 8}px;height:${Math.min(520, vh - top - FAB - 16)}px`;
+      ? `width:${w}px;left:${left}px;bottom:${vh - top + 8 + above}px;height:${Math.min(520, top - 16 - above)}px`
+      : `width:${w}px;left:${left}px;top:${top + size + 8}px;height:${Math.min(520, vh - top - size - 16)}px`;
   });
 
   async function openPanel() {
@@ -330,7 +357,8 @@
               dragging && "cursor-grabbing"
             )}
             data-dragging={dragging ? "" : undefined}
-            style="right:{fabPos.right}px;bottom:{fabPos.bottom}px"
+            data-icon={usePet ? "pet" : "book"}
+            style="right:{fabPos.right}px;bottom:{fabPos.bottom}px;width:{size}px;height:{size}px;--pet-scale:{petScale($settings)};{petColorStyle($settings)}"
             title={$t("content.fabTitle")}
             aria-label={$t("app.name")}
             aria-expanded={open}
@@ -338,11 +366,11 @@
             onpointerdown={pointerDown}
             onpointermove={pointerMove}
             onpointerup={pointerUp}
-            onpointercancel={() => ((drag = null), (dragging = false))}
+            onpointercancel={() => (follow.stop(), (drag = null), (dragging = false))}
           >
-            <BookOpen class="size-5" />
+            {#if fabIcon !== "book"}{@html petSvg(fabIcon)}{:else}<BookOpen class="size-5" />{/if}
             {#if $words.length}
-              <span class="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[10px] font-bold text-white tabular-nums">
+              <span class="vs-fab-badge absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1 text-[10px] font-bold text-white tabular-nums">
                 {$words.length > 99 ? "99+" : $words.length}
               </span>
             {/if}

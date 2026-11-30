@@ -72,10 +72,21 @@ function parseDate(s: string): number | undefined {
   s = s.trim();
   if (!s) return undefined;
   const vn = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-  if (vn) return new Date(+vn[3]!, +vn[2]! - 1, +vn[1]!, +(vn[4] ?? 0), +(vn[5] ?? 0), +(vn[6] ?? 0)).getTime() || undefined;
-  const t = Date.parse(s.replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T"));
-  return Number.isFinite(t) ? t : undefined;
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  const p = vn ? [vn[3], vn[2], vn[1], vn[4], vn[5], vn[6]] : iso ? iso.slice(1) : null;
+  if (!p) return undefined;
+  const [y, mo, d, h, mi, se] = p.map((x) => +(x ?? 0)) as [number, number, number, number, number, number];
+  const date = new Date(y, mo - 1, d, h, mi, se);
+  // Ngày không có thật (31/02, 13/13…) thì Date tự "lăn" sang ngày khác: coi như không có ngày.
+  const real = date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d && h < 24 && mi < 60 && se < 60;
+  return real ? date.getTime() : undefined;
 }
+
+/** Bỏ dấu ' mà "Xuất CSV" thêm trước ô bắt đầu bằng = + - @ (chống Excel chạy công thức). */
+const unguard = (v: string) => (/^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v);
+
+/** File bị lưu sai mã hoá (Excel "CSV" kiểu cũ, không phải UTF-8) thì chữ có dấu thành ký tự �. */
+export const looksMisencoded = (text: string) => text.includes("\uFFFD");
 
 /** CSV → danh sách từ để nhập. Trả về null nếu file không có dòng dữ liệu nào. */
 export function csvToWords(text: string): CsvWord[] | null {
@@ -88,7 +99,7 @@ export function csvToWords(text: string): CsvWord[] | null {
   for (const r of hasHeader ? rows.slice(1) : rows) {
     const cell: Partial<Record<Field, string>> = {};
     cols.forEach((field, i) => {
-      const v = (r[i] ?? "").trim();
+      const v = unguard((r[i] ?? "").trim());
       if (field && v) cell[field] = v;
     });
     if (!cell.word) continue;
@@ -99,7 +110,7 @@ export function csvToWords(text: string): CsvWord[] | null {
     if (cell.url) w.url = cell.url;
     if (cell.title) w.title = cell.title;
     if (cell.lang) w.lang = cell.lang;
-    if (cell.count) w.count = Number(cell.count) || 1;
+    if (cell.count) w.count = cell.count;
     const at = cell.createdAt && parseDate(cell.createdAt);
     if (at) w.createdAt = at;
     if (cell.meaningAuto) w.meaningAuto = /^(true|1|yes|x)$/i.test(cell.meaningAuto);

@@ -179,6 +179,19 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
   tên cột tiếng Việt / tiếng Anh, không phân biệt dấu và hoa thường; ngày dạng ISO hoặc `dd/mm/yyyy`.
   Không có dòng tiêu đề nào nhận ra thì cột 1 = từ, cột 2 = nghĩa. Kết quả gửi `IMPORT` như trước.
 - Nút nhập vẫn nhận file `.json` sao lưu của bản cũ.
+- Chống chèn công thức: `csvCell` thêm `'` trước ô bắt đầu bằng `= + - @` (Tab / xuống dòng) để Excel không chạy
+  công thức (câu ngữ cảnh lấy từ trang web bất kỳ); `csvToWords` bỏ dấu `'` đó khi nhập lại.
+
+### Kiểm tra dữ liệu khi nhập
+
+File có thể do người dùng sửa tay, nên mọi trường đều được kiểm tra (`lib/words.ts`, gọi trong `importWords`):
+- Trang sổ: file tối đa 20 MB (`MAX_IMPORT_BYTES`); CSV có ký tự `�` (lưu sai mã hoá, vd. Excel "CSV" kiểu cũ) thì
+  **không nhập**, báo lưu lại bằng "CSV UTF-8". Ngày không có thật (31/02) thì bỏ, dùng ngày nhập.
+- Background (`IMPORT_LIMITS`): tối đa 50.000 dòng mỗi lần; nghĩa / ngữ cảnh cắt ở 2.000 ký tự, tiêu đề 300;
+  `url`, link ảnh, trang ảnh chỉ nhận http(s) (`safeHttpUrl`, bỏ `javascript:` / `data:`…); số lần lưu 1…9999;
+  ngày lưu từ năm 2000 tới hiện tại (`safeTime`); `review` phải đủ trường đúng kiểu (`safeReview`, sai thì coi như
+  chưa ôn); `dict` chỉ giữ chữ ngắn và audio https (`safeDict`).
+- Kết quả trả về `skipped` { duplicate, invalid, clipped, overLimit } để trang báo số dòng bị bỏ qua / bị cắt.
 
 ## Thẻ tra từ khi bôi đen
 

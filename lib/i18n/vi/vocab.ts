@@ -171,6 +171,12 @@ export default {
   "vocab.toast.copyFailed": "Không sao chép được",
   "vocab.toast.imported": "Đã nhập {count} từ mới",
   "vocab.toast.importFailed": "Không nhập được",
+  "vocab.toast.fileTooBig": "File quá lớn (tối đa {max}). Hãy chia thành nhiều file nhỏ hơn",
+  "vocab.toast.skipDuplicate": "{n} từ đã có trong sổ (bỏ qua)",
+  "vocab.toast.skipInvalid": "{n} dòng không hợp lệ (thiếu từ hoặc từ quá dài)",
+  "vocab.toast.skipClipped": "{n} từ có nghĩa / ngữ cảnh quá dài đã được cắt bớt (tối đa {max} ký tự)",
+  "vocab.toast.skipOverLimit": "{n} dòng vượt quá giới hạn {max} dòng mỗi lần nhập",
+  "vocab.toast.misencoded": "Chưa nhập: file bị lỗi font chữ (ký tự �), thường do lưu sai mã hoá. Trong Excel hãy lưu lại bằng “CSV UTF-8 (Comma delimited)” rồi nhập lại",
   "vocab.toast.invalidFile": "Không đọc được file. Cần file CSV có cột Từ (hoặc Word)",
 
   // Hộp xác nhận xoá dùng chung (lib/components/ConfirmHost.svelte)

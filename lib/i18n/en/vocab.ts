@@ -177,6 +177,12 @@ export default {
   "vocab.toast.imported": "Imported {count} new words",
   "vocab.toast.imported_one": "Imported {count} new word",
   "vocab.toast.importFailed": "Couldn't import",
+  "vocab.toast.fileTooBig": "The file is too large (max {max}). Split it into smaller files",
+  "vocab.toast.skipDuplicate": "{n} already in your notebook (skipped)",
+  "vocab.toast.skipInvalid": "{n} invalid rows (missing or overly long word)",
+  "vocab.toast.skipClipped": "{n} words had a meaning / context that was too long and got shortened (max {max} characters)",
+  "vocab.toast.skipOverLimit": "{n} rows over the {max}-row limit per import",
+  "vocab.toast.misencoded": "Not imported: the file has broken characters (�), usually a wrong encoding. In Excel, save it as “CSV UTF-8 (Comma delimited)” and import again",
   "vocab.toast.invalidFile": "Couldn't read the file. It needs to be a CSV with a Word column",
 
   "confirm.defaultDesc": "The following words will be deleted along with their meanings, tags, context sentences and pronunciations:",

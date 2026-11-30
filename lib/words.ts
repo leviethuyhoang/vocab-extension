@@ -1,7 +1,7 @@
 // Hàm thuần (không đụng tới DOM hay chrome.*) dùng chung cho background và giao diện.
 import { EXTRA_COLUMNS } from "./csv";
 import { LOCALES, makeT, resolveLocale } from "./i18n/core";
-import type { Accent, Word } from "./types";
+import type { Accent, Dict, Review, Word } from "./types";
 
 export { MAX_WORD_LEN } from "./content/selection";
 export const MAX_TAGS = 10;
@@ -24,6 +24,74 @@ export function hostOf(url: string): string {
 }
 
 export const isHttpUrl = (url?: string) => /^https?:\/\//i.test(url || "");
+
+// ---------- Kiểm tra dữ liệu nhập từ file (CSV / JSON) ----------
+// File có thể do người dùng sửa tay hoặc tải từ nơi khác: mọi trường đều được ép kiểu, cắt ngắn, kiểm tra
+// giới hạn trước khi vào sổ (background gọi các hàm này trong importWords).
+
+export const IMPORT_LIMITS = { rows: 50_000, meaning: 2000, context: 2000, title: 300, url: 2000, count: 9999 } as const;
+/** File nhập tối đa 20 MB (trang sổ kiểm tra trước khi đọc). */
+export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+
+/** Chuỗi đã gọn, cắt ở `max` ký tự. `cut` = true nếu bị cắt. */
+export function clip(v: unknown, max: number): { text: string; cut: boolean } {
+  const text = typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
+  return text.length > max ? { text: text.slice(0, max).trimEnd() + "…", cut: true } : { text, cut: false };
+}
+
+/** Chỉ giữ link http(s) hợp lệ (bỏ javascript:, data:, chrome-extension:…). */
+export function safeHttpUrl(v: unknown, max: number = IMPORT_LIMITS.url): string {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s || s.length > max) return "";
+  try {
+    const u = new URL(s);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
+const MIN_DATE = Date.UTC(2000, 0, 1);
+/** Mốc thời gian hợp lệ (từ năm 2000 tới hiện tại + 1 ngày); sai thì null. */
+export function safeTime(v: unknown, now = Date.now()): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= MIN_DATE && n <= now + 86_400_000 ? Math.round(n) : null;
+}
+
+const int = (v: unknown, min: number, max: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+};
+
+/** Tiến độ ôn tập từ file: đủ trường, đúng kiểu, trong giới hạn; sai thì bỏ (từ coi như chưa ôn). */
+export function safeReview(v: unknown, maxBox: number, now = Date.now()): Review | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const box = int(r.box, 0, maxBox);
+  const due = typeof r.due === "number" && Number.isFinite(r.due) && r.due >= MIN_DATE && r.due < now + 20 * 365 * 86_400_000 ? Math.round(r.due) : null;
+  if (box === null || due === null) return null;
+  return { box, due, last: safeTime(r.last, now) ?? 0, reps: int(r.reps, 0, 100_000) ?? 0, lapses: int(r.lapses, 0, 100_000) ?? 0 };
+}
+
+/** Phiên âm / audio từ điển từ file: chỉ giữ chữ ngắn và link audio https. */
+export function safeDict(v: unknown, now = Date.now()): Dict | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const d = v as Record<string, unknown>;
+  const out: Dict = { found: d.found === true, checkedAt: safeTime(d.checkedAt, now) ?? now };
+  const phonetic = clip(d.phonetic, 100).text;
+  if (phonetic) out.phonetic = phonetic;
+  for (const k of ["us", "uk", "au", "other"] as const) {
+    const x = d[k] as Record<string, unknown> | undefined;
+    if (!x || typeof x !== "object") continue;
+    const audio = safeHttpUrl(x.audio, 500);
+    const text = clip(x.text, 100).text;
+    if (audio.startsWith("https:") || text) out[k] = { audio: audio.startsWith("https:") ? audio : "", text };
+  }
+  return out;
+}
+
+/** Số lần lưu: số nguyên 1…9999. */
+export const safeCount = (v: unknown) => int(v, 1, IMPORT_LIMITS.count) ?? 1;
 
 // ---------- Tag ----------
 
@@ -118,8 +186,18 @@ export function download(filename: string, content: string, type: string) {
  * tiến độ ôn tập, từ điển (dạng JSON trong ô), nguồn ảnh… để khôi phục sổ y như cũ.
  * Ảnh: lưu link gốc của ảnh (ảnh tự tải lên từ máy không có link nên không sao lưu được).
  */
+/**
+ * Một ô CSV: trong ngoặc kép, "" cho dấu nháy. Ô bắt đầu bằng = + - @ (hoặc Tab / xuống dòng) được thêm dấu ' ở
+ * đầu để Excel / Google Sheets không chạy nó như công thức (câu ngữ cảnh lấy từ trang web bất kỳ). Nhập lại thì
+ * lib/csv.ts bỏ dấu ' này.
+ */
+export const csvCell = (v: unknown) => {
+  const s = String(v ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;
+};
+
 export function exportCsv(words: Word[], name = "export.fileName" as const) {
-  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const esc = csvCell;
   const t = pageT();
   const pad = (n: number) => String(n).padStart(2, "0");
   const date = (ms: number) => {
@@ -158,7 +236,7 @@ export function exportCsv(words: Word[], name = "export.fileName" as const) {
  *  Chỉ cột "Từ" là bắt buộc; Tag cách nhau bằng dấu phẩy; Ảnh là link ảnh (https://…). */
 export function csvTemplate() {
   const t = pageT();
-  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const esc = csvCell;
   const head = t("export.csvHeader").split(",");
   const rows = [head, ...[t("export.templateRow1"), t("export.templateRow2"), t("export.templateRow3")].map((r) => r.split("|"))];
   download(`${t("export.templateName")}.csv`, "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n"), "text/csv");

@@ -61,8 +61,8 @@
 
   import { fmt, locale, LOCALES, t, type MessageKey } from "@/lib/i18n";
   import { needsMeaning } from "@/lib/lang";
-  import { csvToWords } from "@/lib/csv";
-  import { allTags, csvTemplate, exportCsv, hasTag, phoneticOf, sanitizeTags, tagName } from "@/lib/words";
+  import { csvToWords, looksMisencoded } from "@/lib/csv";
+  import { allTags, csvTemplate, exportCsv, hasTag, IMPORT_LIMITS, MAX_IMPORT_BYTES, phoneticOf, sanitizeTags, tagName } from "@/lib/words";
   import { cn } from "@/lib/utils";
 
   const loaded = words.loaded; // chờ đọc xong dữ liệu mới vẽ, tránh hiện sổ trống rồi mới nhảy
@@ -416,13 +416,29 @@
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) return showError($t("vocab.toast.fileTooBig", { max: "20 MB" }));
     try {
       const text = await file.text();
-      const items = /\.json$/i.test(file.name) ? JSON.parse(text) : csvToWords(text);
-      if (!items?.length) return showError($t("vocab.toast.invalidFile"));
-      const res = await send<{ ok: boolean; added?: number; images?: number; error?: string }>({ type: "IMPORT", words: items });
+      const isJson = /\.json$/i.test(file.name);
+      // Lưu sai mã hoá thì cả tên cột lẫn chữ có dấu đều hỏng: không nhập, để khỏi làm bẩn sổ.
+      if (!isJson && looksMisencoded(text)) return showError($t("vocab.toast.misencoded"));
+      const items = isJson ? JSON.parse(text) : csvToWords(text);
+      if (!Array.isArray(items) || !items.length) return showError($t("vocab.toast.invalidFile"));
+      type Skipped = { duplicate: number; invalid: number; clipped: number; overLimit: number };
+      const res = await send<{ ok: boolean; added?: number; images?: number; skipped?: Skipped; error?: string }>({
+        type: "IMPORT",
+        words: items.slice(0, IMPORT_LIMITS.rows),
+      });
       if (!res.ok) return showError(res.error || $t("vocab.toast.importFailed"));
-      toast.success($t("vocab.toast.imported", num(res.added ?? 0)));
+      const sk = res.skipped;
+      const notes = [
+        sk?.duplicate && $t("vocab.toast.skipDuplicate", { n: $fmt.num(sk.duplicate) }),
+        sk?.invalid && $t("vocab.toast.skipInvalid", { n: $fmt.num(sk.invalid) }),
+        sk?.clipped && $t("vocab.toast.skipClipped", { n: $fmt.num(sk.clipped), max: $fmt.num(IMPORT_LIMITS.meaning) }),
+        Math.max(0, items.length - IMPORT_LIMITS.rows) && $t("vocab.toast.skipOverLimit", { n: $fmt.num(items.length - IMPORT_LIMITS.rows), max: $fmt.num(IMPORT_LIMITS.rows) }),
+      ].filter(Boolean);
+      const msg = $t("vocab.toast.imported", num(res.added ?? 0));
+      (res.added ? toast.success : toast.info)(msg, notes.length ? { description: notes.join(" · "), duration: 8000 } : undefined);
       if (res.images) importImages();
     } catch {
       showError($t("vocab.toast.invalidFile"));

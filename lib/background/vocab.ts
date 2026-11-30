@@ -1,10 +1,10 @@
 // Thêm / sửa / xoá / nhập từ vựng, quản lý tag, lưu kết quả ôn tập. Mọi thao tác ghi đều xếp hàng (enqueue).
 import { autoImageOn, findImage, queueImages } from "./images";
 import { tr } from "@/lib/i18n/bg";
-import { isRating, srsNext } from "../srs";
+import { isRating, SRS_MAX_BOX, srsNext } from "../srs";
 import type { Rating, SaveData, Word } from "../types";
 import { guessSourceLang, hasLetter } from "../lang";
-import { MAX_WORD_LEN, normalize, sanitizeTags } from "../words";
+import { clip, IMPORT_LIMITS, MAX_WORD_LEN, normalize, safeCount, safeDict, safeHttpUrl, safeReview, safeTime, sanitizeTags } from "../words";
 import { enrichWord } from "./dictionary";
 import { enqueue, getWords, patchWord, setWords } from "./store";
 import { autoTranslateOn, fillMeaning, translateDetailed, withTimeout } from "./translate";
@@ -237,11 +237,12 @@ function imageFromJson(raw: Record<string, unknown>): ImportImage | null {
   const img = raw.image as Record<string, unknown> | string | undefined;
   const cur = (img && typeof img === "object" ? img.current : undefined) as Record<string, unknown> | undefined;
   const src = typeof img === "string" ? img : typeof raw.imageUrl === "string" ? raw.imageUrl : typeof cur?.src === "string" ? cur.src : "";
-  if (!/^https?:\/\//i.test(src.trim())) return null;
+  const url = safeHttpUrl(src);
+  if (!url) return null;
   return {
-    url: src.trim(),
-    credit: typeof cur?.credit === "string" ? cur.credit : undefined,
-    page: typeof cur?.page === "string" ? cur.page : undefined,
+    url,
+    credit: typeof cur?.credit === "string" ? clip(cur.credit, IMPORT_LIMITS.title).text || undefined : undefined,
+    page: safeHttpUrl(cur?.page) || undefined,
     source: cur?.source === "wikipedia" || cur?.source === "openverse" ? cur.source : undefined,
   };
 }
@@ -258,34 +259,54 @@ export function importWords(items: unknown) {
     const known = tagIndex(words);
     let added = 0;
     const images: ({ id: string } & ImportImage)[] = [];
-    for (const raw of items as Partial<Word>[]) {
-      const word = normalize(raw?.word);
-      if (!word || word.length > MAX_WORD_LEN || byKey.has(word.toLowerCase())) continue;
+    // Đếm để báo lại cho người dùng: dòng trùng / không hợp lệ / ô bị cắt ngắn / dòng vượt giới hạn.
+    const skipped = { duplicate: 0, invalid: 0, clipped: 0, overLimit: Math.max(0, items.length - IMPORT_LIMITS.rows) };
+    const now = Date.now();
+    for (const raw of items.slice(0, IMPORT_LIMITS.rows) as Record<string, unknown>[]) {
+      if (!raw || typeof raw !== "object") {
+        skipped.invalid++;
+        continue;
+      }
+      const word = normalize(raw.word);
+      if (!word || word.length > MAX_WORD_LEN) {
+        skipped.invalid++;
+        continue;
+      }
+      if (byKey.has(word.toLowerCase())) {
+        skipped.duplicate++;
+        continue;
+      }
+      const meaning = clip(raw.meaning, IMPORT_LIMITS.meaning);
+      const context = clip(raw.context, IMPORT_LIMITS.context);
+      const title = clip(raw.title, IMPORT_LIMITS.title);
+      if (meaning.cut || context.cut || title.cut) skipped.clipped++;
       const entry: Word = {
         id: crypto.randomUUID(),
         word,
-        meaning: String(raw.meaning || ""),
-        meaningAuto: !!raw.meaningAuto,
-        context: String(raw.context || ""),
-        url: String(raw.url || ""),
-        title: String(raw.title || ""),
+        meaning: meaning.text,
+        meaningAuto: raw.meaningAuto === true,
+        context: context.text,
+        url: safeHttpUrl(raw.url),
+        title: title.text,
         tags: canonicalTags(sanitizeTags(raw.tags), known),
-        count: Number(raw.count) || 1,
-        createdAt: Number(raw.createdAt) || Date.now(),
-        updatedAt: Date.now(),
+        count: safeCount(raw.count),
+        createdAt: safeTime(raw.createdAt, now) ?? now,
+        updatedAt: now,
       };
       if (typeof raw.lang === "string" && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(raw.lang)) entry.lang = raw.lang;
-      if (raw.dict && typeof raw.dict === "object") entry.dict = raw.dict;
-      if (raw.review && typeof raw.review === "object") entry.review = raw.review; // giữ tiến độ ôn tập
+      const dict = safeDict(raw.dict, now);
+      if (dict) entry.dict = dict;
+      const review = safeReview(raw.review, SRS_MAX_BOX, now); // giữ tiến độ ôn tập (sai dạng thì coi như chưa ôn)
+      if (review) entry.review = review;
       words.push(entry);
       byKey.set(word.toLowerCase(), entry);
       added++;
-      const image = imageFromJson(raw as Record<string, unknown>);
+      const image = imageFromJson(raw);
       if (image) images.push({ id: entry.id, ...image });
     }
     words.sort((a, b) => b.createdAt - a.createdAt);
     await setWords(words);
     await queueImages(images).catch(() => {});
-    return { ok: true, added, images: images.length };
+    return { ok: true, added, images: images.length, skipped };
   });
 }

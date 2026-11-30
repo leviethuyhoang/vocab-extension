@@ -320,24 +320,61 @@
     if (!todo.length) return toast.success($t("vocab.toast.imagesNone"));
     report(await runJob("image", todo, "IMAGE_FIND", 1), "vocab.toast.imagesFound", "vocab.toast.imagesMissed");
   }
-  /** Sau khi nhập file JSON: tải ảnh từ link có trong file, lần lượt từng ảnh. Tiến độ + nút Dừng nằm trong thông báo. */
-  async function importImages(items: { id: string; url: string }[]) {
-    if (job) return toast.error($t("vocab.toast.imagesBusy"));
-    const id = toast.loading($t("vocab.importImageProgress", { done: 0, total: $fmt.num(items.length) }), {
-      duration: Infinity,
-      action: { label: $t("vocab.translateStop"), onClick: () => (stopRequested = true) },
+  /**
+   * Tải ảnh từ link trong file JSON đã nhập. Hàng đợi nằm ở background (IndexedDB) nên đóng trang giữa chừng
+   * thì lần mở trang sổ sau tự tải tiếp (`resumed`). Tiến độ + nút Dừng nằm trong thông báo; Dừng = bỏ hết hàng đợi.
+   * Chỉ một tab sổ tải tại một thời điểm (Web Locks); tab đang tải tự lấy cả ảnh của file nhập thêm sau đó.
+   */
+  let importingImages = false;
+  async function importImages(resumed = false) {
+    if (importingImages) return; // vòng lặp bên dưới sẽ tự lấy ảnh mới thêm vào hàng đợi
+    await navigator.locks.request("vocab-image-import", { ifAvailable: true }, async (lock) => {
+      if (!lock) return; // tab sổ khác đang tải
+      importingImages = true;
+      try {
+        await importImageQueue(resumed);
+      } finally {
+        importingImages = false;
+      }
     });
-    const r = await runJob("importImages", items, "IMAGE_IMPORT", 2, () => {
-      if (job) toast.loading($t("vocab.importImageProgress", { done: $fmt.num(job.done), total: $fmt.num(job.total) }), { id, duration: Infinity, action: { label: $t("vocab.translateStop"), onClick: () => (stopRequested = true) } });
-    });
-    const parts = [$t("vocab.toast.imagesFound", { n: r.ok })];
-    if (r.missed) parts.push($t("vocab.toast.importImagesFailed", { n: r.missed }));
-    if (r.stopped) parts.push($t("vocab.toast.translateStopped"));
-    (r.ok ? toast.success : toast.error)(parts.join(". "), { id, duration: 6000, action: undefined });
   }
-
-
-
+  async function importImageQueue(resumed: boolean) {
+    const tried = new Set<string>();
+    const sum = { ok: 0, missed: 0, stopped: false, done: 0, total: 0 };
+    let toastId: string | number | undefined;
+    const stop = { label: $t("vocab.translateStop"), onClick: () => (stopRequested = true) };
+    const progress = (done: number, total: number) => {
+      const text = $t(resumed ? "vocab.importImageResume" : "vocab.importImageProgress", { done: $fmt.num(done), total: $fmt.num(total) });
+      toastId = toast.loading(text, { id: toastId, duration: Infinity, action: stop });
+    };
+    for (;;) {
+      const res = await send<{ ok: boolean; items?: { id: string; url: string }[] }>({ type: "IMAGE_PENDING" });
+      const items = (res.items ?? []).filter((x) => !tried.has(x.id));
+      if (!items.length) break;
+      if (job) {
+        // Đang dịch / tìm ảnh: để nguyên hàng đợi, lần mở trang sau tải tiếp.
+        toast.error($t("vocab.toast.imagesBusy"), { id: toastId });
+        return;
+      }
+      items.forEach((x) => tried.add(x.id));
+      sum.total += items.length;
+      progress(sum.done, sum.total);
+      const r = await runJob("importImages", items, "IMAGE_IMPORT", 2, () => job && progress(sum.done + job.done, sum.total));
+      sum.done += items.length;
+      sum.ok += r.ok;
+      sum.missed += r.missed;
+      if (r.stopped) {
+        sum.stopped = true;
+        await send({ type: "IMAGE_PENDING_CLEAR" });
+      }
+      if (r.stopped || r.fatal) break;
+    }
+    if (toastId === undefined) return; // hàng đợi trống
+    const parts = [$t("vocab.toast.imagesFound", { n: sum.ok })];
+    if (sum.missed) parts.push($t("vocab.toast.importImagesFailed", { n: sum.missed }));
+    if (sum.stopped) parts.push($t("vocab.toast.translateStopped"));
+    (sum.ok ? toast.success : toast.error)(parts.join(". "), { id: toastId, duration: 6000, action: undefined });
+  }
 
   let speakingAll = $state(false);
   async function speakSelected() {
@@ -377,11 +414,10 @@
     input.value = "";
     if (!file) return;
     try {
-      type ImportImage = { id: string; url: string; credit?: string; page?: string; source?: string };
-      const res = await send<{ ok: boolean; added?: number; images?: ImportImage[]; error?: string }>({ type: "IMPORT", words: JSON.parse(await file.text()) });
+      const res = await send<{ ok: boolean; added?: number; images?: number; error?: string }>({ type: "IMPORT", words: JSON.parse(await file.text()) });
       if (!res.ok) return showError(res.error || $t("vocab.toast.importFailed"));
       toast.success($t("vocab.toast.imported", num(res.added ?? 0)));
-      if (res.images?.length) importImages(res.images);
+      if (res.images) importImages();
     } catch {
       showError($t("vocab.toast.invalidJson"));
     }
@@ -389,7 +425,8 @@
 
   onMount(() => {
     send({ type: "ENRICH_MISSING" }); // bổ sung phiên âm cho từ cũ
-    send({ type: "IMAGE_CLEANUP" }); // dọn ảnh của các từ đã xoá (ảnh chỉ tìm khi người dùng yêu cầu)
+    // Dọn ảnh của các từ đã xoá, rồi tải tiếp ảnh từ file JSON còn dở (lần trước đóng trang giữa chừng).
+    send({ type: "IMAGE_CLEANUP" }).then(() => importImages(true));
     // Mở từ popup (vocab.html#mic) để cấp quyền micro một lần cho extension: popup không tự hỏi quyền được.
     if (location.hash === "#mic") {
       navigator.mediaDevices

@@ -1,5 +1,5 @@
 // Thêm / sửa / xoá / nhập từ vựng, quản lý tag, lưu kết quả ôn tập. Mọi thao tác ghi đều xếp hàng (enqueue).
-import { autoImageOn, findImage } from "./images";
+import { autoImageOn, findImage, queueImages } from "./images";
 import { tr } from "@/lib/i18n/bg";
 import { isRating, srsNext } from "../srs";
 import type { Rating, SaveData, Word } from "../types";
@@ -248,7 +248,8 @@ function imageFromJson(raw: Record<string, unknown>): ImportImage | null {
 export type ImportImage = { url: string; credit?: string; page?: string; source?: "wikipedia" | "openverse" };
 
 /** Nhập từ file JSON (bản sao lưu, kể cả từ bản extension cũ). Bỏ qua từ đã có.
- *  Trả về `images`: các từ mới có link ảnh trong file, để trang sổ tải ảnh lần lượt (IMAGE_IMPORT). */
+ *  Link ảnh của các từ mới được đưa vào hàng đợi (images.ts) để trang sổ tải lần lượt (IMAGE_IMPORT);
+ *  trả về `images`: số ảnh chờ tải. */
 export function importWords(items: unknown) {
   return enqueue(async () => {
     if (!Array.isArray(items)) return { ok: false, error: tr("bg.badFile") };
@@ -283,6 +284,7 @@ export function importWords(items: unknown) {
     }
     words.sort((a, b) => b.createdAt - a.createdAt);
     await setWords(words);
-    return { ok: true, added, images };
+    await queueImages(images).catch(() => {});
+    return { ok: true, added, images: images.length };
   });
 }

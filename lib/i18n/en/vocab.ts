@@ -86,6 +86,7 @@ export default {
   "vocab.translateProgress": "Translating {done}/{total}…",
   "vocab.imageProgress": "Finding images {done}/{total}…",
   "vocab.importImageProgress": "Loading images from the file {done}/{total}…",
+  "vocab.importImageResume": "Resuming images from the imported file {done}/{total}…",
   "vocab.translateStop": "Stop",
   "vocab.translateMissing_one": "Translate {count} word without a meaning",
   "vocab.clearFilters": "Clear filters",

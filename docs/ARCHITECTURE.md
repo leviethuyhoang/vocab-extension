@@ -61,7 +61,8 @@ Trong `chrome.storage.local` (extension có quyền `unlimitedStorage`):
 | `lastTags`, `reviewSelection` | Tag dùng lần trước, lựa chọn ở trang ôn tập |
 
 Trong IndexedDB `vocab-images`: store `images` (file ảnh WebP 480px theo id từ) và
-store `candidates` (danh sách ảnh dự phòng cho nút "Ảnh khác").
+store `candidates` (danh sách ảnh dự phòng cho nút "Ảnh khác") và store `pending` (link ảnh từ file JSON
+chưa tải xong, khoá = id từ, giữ thứ tự trong file bằng `seq`).
 
 **Cách lưu sổ** (`lib/background/store.ts`, `lib/word-keys.ts`): mỗi từ một mục riêng, nên lưu / sửa /
 chấm một thẻ chỉ ghi đúng từ đó (`patchWord`); `setWords` tự so khác biệt với bản đã lưu (giữ trong bộ
@@ -157,6 +158,10 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
   (`image.current.src`, giữ nguồn / ghi công). Nhập xong, trang sổ tải lần lượt (`IMAGE_IMPORT`, tiến độ + nút Dừng
   trong thông báo); link hỏng / trang chặn tải thì bỏ qua và báo số ảnh không tải được. Ảnh tự tải lên không có
   link nên không khôi phục được từ file sao lưu.
+  Hàng đợi bền: `importWords` ghi link vào store `pending`; mỗi ảnh tải xong (hoặc lỗi riêng ảnh đó) thì bị xoá khỏi
+  hàng đợi. Đóng trang giữa chừng thì lần mở trang sổ sau tự tải tiếp (`IMAGE_PENDING`, thông báo "Đang tải tiếp…");
+  bấm Dừng thì xoá cả hàng đợi (`IMAGE_PENDING_CLEAR`). Chỉ một tab sổ tải một lúc (`navigator.locks`
+  "vocab-image-import"); tab đang tải tự lấy cả link của file nhập thêm sau đó.
   Từ tiếng khác: Wikipedia đúng ngôn ngữ của từ, rồi dịch sang tiếng Anh để tìm thêm.
 - Tự đặt ảnh: tải lên, dán ảnh / link (Ctrl+V), kéo thả. Link bị trang chặn thì xin quyền riêng trang đó
   (`optional_host_permissions`).

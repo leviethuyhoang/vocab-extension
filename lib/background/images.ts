@@ -17,6 +17,7 @@ import { enqueue, getSettings, getWord, getWords, patchWord, setWords } from "./
 const DB_NAME = "vocab-images";
 const STORE = "images";
 const CANDIDATES = "candidates";
+const PENDING = "pending"; // link ảnh từ file JSON chưa tải xong (tải tiếp khi mở lại trang sổ)
 const MAX_SIDE = 480;
 
 /** Cài đặt "Tự thêm ảnh minh hoạ khi lưu từ" (mặc định bật). */
@@ -27,11 +28,12 @@ export const autoImageOn = async () => (await getSettings()).autoImage !== false
 let dbPromise: Promise<IDBDatabase> | null = null;
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
+    const req = indexedDB.open(DB_NAME, 3);
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
       if (!d.objectStoreNames.contains(CANDIDATES)) d.createObjectStore(CANDIDATES); // bản 2: danh sách ảnh dự phòng
+      if (!d.objectStoreNames.contains(PENDING)) d.createObjectStore(PENDING); // bản 3: hàng đợi ảnh từ file
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => {
@@ -84,7 +86,50 @@ async function cleanupOrphans(words: Word[]) {
   for (const k of keys) if (!keep.has(k)) await deleteBlob(k);
   const lists = (await idb<IDBValidKey[]>("readonly", (s) => s.getAllKeys(), CANDIDATES)) as string[];
   for (const k of lists) if (!keep.has(k)) await deleteCandidates(k);
+  const pending = (await idb<IDBValidKey[]>("readonly", (s) => s.getAllKeys(), PENDING)) as string[];
+  for (const k of pending) if (!keep.has(k)) await idb("readwrite", (s) => s.delete(k), PENDING);
 }
+
+// ---------- Hàng đợi ảnh từ file JSON ----------
+// Nhập file xong thì link ảnh được ghi vào IndexedDB (store "pending", khoá = id của từ). Trang sổ tải
+// lần lượt; tải xong / lỗi ảnh nào thì xoá ảnh đó khỏi hàng đợi. Đóng trang giữa chừng thì lần mở sau
+// trang sổ đọc lại hàng đợi và tải tiếp. Bấm "Dừng" thì xoá hết hàng đợi.
+export type PendingImage = { id: string; url: string; credit?: string; page?: string; source?: string };
+type PendingRow = Omit<PendingImage, "id"> & { seq: number };
+
+/** Thêm link ảnh vào hàng đợi (một giao dịch cho cả nghìn link). */
+export async function queueImages(items: PendingImage[]) {
+  if (!items.length) return;
+  const d = await db();
+  const base = Date.now() * 1000;
+  await new Promise<void>((resolve, reject) => {
+    const tx = d.transaction(PENDING, "readwrite");
+    const s = tx.objectStore(PENDING);
+    items.forEach(({ id, ...rest }, i) => s.put({ ...rest, seq: base + i } satisfies PendingRow, id));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Các ảnh còn chờ tải, theo đúng thứ tự trong file. */
+export async function pendingImages(): Promise<PendingImage[]> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const out: (PendingImage & { seq: number })[] = [];
+    const req = d.transaction(PENDING, "readonly").objectStore(PENDING).openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return resolve(out.sort((a, b) => a.seq - b.seq).map(({ seq: _seq, ...x }) => x));
+      out.push({ ...(c.value as PendingRow), id: c.key as string });
+      c.continue();
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Bỏ hết hàng đợi (người dùng bấm "Dừng"). */
+export const clearPendingImages = () => idb("readwrite", (s) => s.clear(), PENDING).then(() => ({ ok: true }));
+const dropPending = (id: string) => idb("readwrite", (s) => s.delete(id), PENDING).catch(() => {});
 
 /**
  * Chuyển danh sách ảnh dự phòng của các từ cũ (word.image.candidates) sang IndexedDB, chỉ giữ ảnh đang dùng
@@ -375,7 +420,12 @@ export async function setImageFromUrl(id: string, raw: string) {
  * Giữ nguồn / ghi công nếu file có (file sao lưu). Không xin quyền truy cập trang: trang chặn tải thì bỏ qua.
  * Mọi lỗi đều là lỗi của riêng ảnh đó (`code`), để việc tải các ảnh khác vẫn tiếp tục.
  */
-export async function importImage({ id, url, credit, page, source }: { id: string; url: string; credit?: string; page?: string; source?: string }) {
+export async function importImage(item: PendingImage) {
+  const res = await importOne(item);
+  await dropPending(item.id); // xong (kể cả lỗi riêng ảnh này) thì không tải lại lần sau
+  return res;
+}
+async function importOne({ id, url, credit, page, source }: PendingImage) {
   const w = await getWord(id);
   if (!w) return { ok: false, code: "notFound", error: tr("bg.notFound") };
   let link: URL;

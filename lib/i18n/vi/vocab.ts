@@ -87,6 +87,7 @@ export default {
   "vocab.translateProgress": "Đang dịch {done}/{total}…",
   "vocab.imageProgress": "Đang tìm ảnh {done}/{total}…",
   "vocab.importImageProgress": "Đang tải ảnh từ file {done}/{total}…",
+  "vocab.importImageResume": "Đang tải tiếp ảnh từ file đã nhập {done}/{total}…",
   "vocab.translateStop": "Dừng",
   "vocab.clearFilters": "Xoá bộ lọc",
 

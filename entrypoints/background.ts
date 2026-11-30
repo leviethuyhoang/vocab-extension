@@ -4,7 +4,7 @@ import { lookupEntry } from "@/lib/background/dictionary";
 import { dictate, recognizeSpeech } from "@/lib/background/google-stt";
 import { checkGoogle, watchGoogleKey } from "@/lib/background/google-check";
 import { getGoogleUsage, GOOGLE_FREE } from "@/lib/background/google-usage";
-import { importImage, findImage, migrateCandidates, getImageDataUrl, cleanupImages, imageUsage, nextImage, removeImage, setImageFromUrl, setUploadedImage } from "@/lib/background/images";
+import { importImage, pendingImages, clearPendingImages, findImage, migrateCandidates, getImageDataUrl, cleanupImages, imageUsage, nextImage, removeImage, setImageFromUrl, setUploadedImage } from "@/lib/background/images";
 import { onLocaleChange, tr } from "@/lib/i18n/bg";
 import type { Result, SaveData } from "@/lib/types";
 import { enrichMissing } from "@/lib/background/dictionary";
@@ -161,6 +161,8 @@ export default defineBackground(() => {
     IMAGE_URL: (m) => setImageFromUrl(m.id, String(m.url || "")),
     // Ảnh từ link trong file JSON vừa nhập (trang sổ gọi lần lượt từng từ)
     IMAGE_IMPORT: (m) => importImage({ id: m.id, url: String(m.url || ""), credit: m.credit, page: m.page, source: m.source }),
+    IMAGE_PENDING: () => pendingImages().then((items) => ({ ok: true, items })),
+    IMAGE_PENDING_CLEAR: () => clearPendingImages(),
     IMAGE_CLEANUP: () => cleanupImages(),
     IMAGE_USAGE: () => imageUsage().then((u) => ({ ok: true, ...u })),
 

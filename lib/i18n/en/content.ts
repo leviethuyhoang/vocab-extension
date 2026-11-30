@@ -2,9 +2,6 @@ import type { Dict } from "../dict";
 import type vi from "../vi/content";
 
 export default {
-  "popup.tabWords": "Words",
-  "popup.tabSettings": "Settings",
-  "popup.seeMore": "See {n} more",
 
   "content.saveSelection": "Save",
   "content.fabTitle": "Vocab Notebook (drag to move)",

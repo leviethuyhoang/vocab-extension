@@ -1,8 +1,5 @@
 // Popup và giao diện nổi trên trang web.
 export default {
-  "popup.tabWords": "Từ vựng",
-  "popup.tabSettings": "Cài đặt",
-  "popup.seeMore": "Xem thêm {n} từ",
 
   "content.saveSelection": "Lưu từ",
   "content.fabTitle": "Sổ từ vựng (kéo để di chuyển)",

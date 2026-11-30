@@ -266,13 +266,14 @@
   // Trang tự gửi từng từ cho background, có tiến độ và nút Dừng (bấm lại vào nút đang chạy).
   // Lỗi của riêng một từ (có `code`: không ra nghĩa / không thấy ảnh) thì làm tiếp từ khác;
   // lỗi chung (hết lượt, mất mạng, sai key, Openverse giới hạn lượt) thì dừng ngay và báo đúng lỗi.
-  type Job = "translate" | "image";
+  type Job = "translate" | "image" | "importImages";
   let job = $state<{ kind: Job; done: number; total: number } | null>(null);
   const translating = $derived(job?.kind === "translate");
   let stopRequested = false;
 
-  async function runJob(kind: Job, ids: string[], type: string, concurrency: number) {
-    const queue = [...ids];
+  /** `items`: id của từ, hoặc { id, …dữ liệu gửi kèm } (vd. link ảnh khi nhập file). `onProgress`: gọi sau mỗi từ. */
+  async function runJob(kind: Job, items: (string | { id: string })[], type: string, concurrency: number, onProgress?: () => void) {
+    const queue = items.map((x) => (typeof x === "string" ? { id: x } : x));
     job = { kind, done: 0, total: queue.length };
     stopRequested = false;
     let ok = 0;
@@ -280,12 +281,13 @@
     let fatal = "";
     const worker = async () => {
       while (queue.length && !stopRequested && !fatal) {
-        const id = queue.shift()!;
-        const res = await send<{ ok: boolean; code?: string; error?: string }>({ type, id });
+        const item = queue.shift()!;
+        const res = await send<{ ok: boolean; code?: string; error?: string }>({ ...item, type });
         if (res.ok) ok++;
         else if (res.code) missed++;
         else fatal = res.error || $t("common.unknownError");
         if (job) job.done++;
+        onProgress?.();
       }
     };
     await Promise.all(Array.from({ length: concurrency }, worker));
@@ -318,6 +320,22 @@
     if (!todo.length) return toast.success($t("vocab.toast.imagesNone"));
     report(await runJob("image", todo, "IMAGE_FIND", 1), "vocab.toast.imagesFound", "vocab.toast.imagesMissed");
   }
+  /** Sau khi nhập file JSON: tải ảnh từ link có trong file, lần lượt từng ảnh. Tiến độ + nút Dừng nằm trong thông báo. */
+  async function importImages(items: { id: string; url: string }[]) {
+    if (job) return toast.error($t("vocab.toast.imagesBusy"));
+    const id = toast.loading($t("vocab.importImageProgress", { done: 0, total: $fmt.num(items.length) }), {
+      duration: Infinity,
+      action: { label: $t("vocab.translateStop"), onClick: () => (stopRequested = true) },
+    });
+    const r = await runJob("importImages", items, "IMAGE_IMPORT", 2, () => {
+      if (job) toast.loading($t("vocab.importImageProgress", { done: $fmt.num(job.done), total: $fmt.num(job.total) }), { id, duration: Infinity, action: { label: $t("vocab.translateStop"), onClick: () => (stopRequested = true) } });
+    });
+    const parts = [$t("vocab.toast.imagesFound", { n: r.ok })];
+    if (r.missed) parts.push($t("vocab.toast.importImagesFailed", { n: r.missed }));
+    if (r.stopped) parts.push($t("vocab.toast.translateStopped"));
+    (r.ok ? toast.success : toast.error)(parts.join(". "), { id, duration: 6000, action: undefined });
+  }
+
 
 
 
@@ -359,8 +377,11 @@
     input.value = "";
     if (!file) return;
     try {
-      const res = await send<{ ok: boolean; added?: number; error?: string }>({ type: "IMPORT", words: JSON.parse(await file.text()) });
-      res.ok ? toast.success($t("vocab.toast.imported", num(res.added ?? 0))) : showError(res.error || $t("vocab.toast.importFailed"));
+      type ImportImage = { id: string; url: string; credit?: string; page?: string; source?: string };
+      const res = await send<{ ok: boolean; added?: number; images?: ImportImage[]; error?: string }>({ type: "IMPORT", words: JSON.parse(await file.text()) });
+      if (!res.ok) return showError(res.error || $t("vocab.toast.importFailed"));
+      toast.success($t("vocab.toast.imported", num(res.added ?? 0)));
+      if (res.images?.length) importImages(res.images);
     } catch {
       showError($t("vocab.toast.invalidJson"));
     }

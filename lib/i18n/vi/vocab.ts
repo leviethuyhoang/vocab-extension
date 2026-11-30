@@ -86,6 +86,7 @@ export default {
   "vocab.chip.remove": "Bỏ lọc: {label}",
   "vocab.translateProgress": "Đang dịch {done}/{total}…",
   "vocab.imageProgress": "Đang tìm ảnh {done}/{total}…",
+  "vocab.importImageProgress": "Đang tải ảnh từ file {done}/{total}…",
   "vocab.translateStop": "Dừng",
   "vocab.clearFilters": "Xoá bộ lọc",
 
@@ -161,6 +162,8 @@ export default {
   "vocab.toast.imagesFound": "Đã thêm ảnh cho {n} từ",
   "vocab.toast.imagesMissed": "{n} từ không tìm thấy ảnh",
   "vocab.toast.imagesNone": "Các từ đã chọn đều đã có ảnh",
+  "vocab.toast.importImagesFailed": "{n} ảnh không tải được (link hỏng hoặc trang chặn tải)",
+  "vocab.toast.imagesBusy": "Đang chạy một thao tác khác, thử lại sau",
   "vocab.toast.nothingToTranslate": "Không có từ nào cần dịch",
   "vocab.toast.copied": "Đã sao chép {n} từ",
   "vocab.toast.copyFailed": "Không sao chép được",

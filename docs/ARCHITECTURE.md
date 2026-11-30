@@ -153,6 +153,10 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
   **Không** tự tìm khi mở trang sổ hay nhập file JSON: các từ đó tìm bằng nút "Tìm ảnh" trong menu ảnh, hoặc chọn
   nhiều dòng rồi bấm "Tìm ảnh" trên thanh thao tác hàng loạt (lần lượt từng từ, có tiến độ và nút Dừng).
   Mở trang sổ chỉ dọn ảnh của các từ đã xoá (`IMAGE_CLEANUP`).
+- **Nhập file JSON có link ảnh**: `"image": "https://…"`, `"imageUrl": "https://…"` hoặc dạng file sao lưu
+  (`image.current.src`, giữ nguồn / ghi công). Nhập xong, trang sổ tải lần lượt (`IMAGE_IMPORT`, tiến độ + nút Dừng
+  trong thông báo); link hỏng / trang chặn tải thì bỏ qua và báo số ảnh không tải được. Ảnh tự tải lên không có
+  link nên không khôi phục được từ file sao lưu.
   Từ tiếng khác: Wikipedia đúng ngôn ngữ của từ, rồi dịch sang tiếng Anh để tìm thêm.
 - Tự đặt ảnh: tải lên, dán ảnh / link (Ctrl+V), kéo thả. Link bị trang chặn thì xin quyền riêng trang đó
   (`optional_host_permissions`).

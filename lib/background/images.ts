@@ -370,6 +370,39 @@ export async function setImageFromUrl(id: string, raw: string) {
   return { ok: true };
 }
 
+/**
+ * Ảnh từ link có sẵn trong file JSON vừa nhập (trang sổ gọi lần lượt từng từ sau khi nhập).
+ * Giữ nguồn / ghi công nếu file có (file sao lưu). Không xin quyền truy cập trang: trang chặn tải thì bỏ qua.
+ * Mọi lỗi đều là lỗi của riêng ảnh đó (`code`), để việc tải các ảnh khác vẫn tiếp tục.
+ */
+export async function importImage({ id, url, credit, page, source }: { id: string; url: string; credit?: string; page?: string; source?: string }) {
+  const w = await getWord(id);
+  if (!w) return { ok: false, code: "notFound", error: tr("bg.notFound") };
+  let link: URL;
+  try {
+    link = new URL(String(url).trim());
+    if (link.protocol !== "https:" && link.protocol !== "http:") throw new Error();
+  } catch {
+    return { ok: false, code: "badLink", error: tr("bg.badLink") };
+  }
+  let blob: Blob;
+  try {
+    blob = await download(link.href);
+  } catch (e) {
+    const reason = e instanceof ImageError ? e.code : "failed";
+    return { ok: false, code: reason, error: tr("bg.linkFailed") };
+  }
+  await putBlob(id, blob);
+  const mine: ImageCandidate = {
+    src: link.href,
+    source: source === "wikipedia" || source === "openverse" ? source : "link",
+    credit: credit || link.host,
+    page: page || link.href,
+  };
+  await saveMeta(id, w.word, { status: "ok", checkedAt: Date.now(), index: 0, candidates: [mine], v: Date.now() });
+  return { ok: true };
+}
+
 /** Bỏ ảnh của một từ; đánh dấu "removed" để không tự thêm lại. */
 export async function removeImage(id: string) {
   const w = (await getWord(id));

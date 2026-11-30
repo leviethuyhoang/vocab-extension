@@ -231,7 +231,24 @@ export function reviewResult({ id, rating }: { id?: string; rating?: unknown }) 
   });
 }
 
-/** Nhập từ file JSON (bản sao lưu, kể cả từ bản extension cũ). Bỏ qua từ đã có. */
+/** Link ảnh trong file JSON: "image": "https://…", "imageUrl": "https://…", hoặc dạng file sao lưu
+ *  ("image": { current: { src, credit, page, source } }). Ảnh tự tải lên (không có link) thì không có. */
+function imageFromJson(raw: Record<string, unknown>): ImportImage | null {
+  const img = raw.image as Record<string, unknown> | string | undefined;
+  const cur = (img && typeof img === "object" ? img.current : undefined) as Record<string, unknown> | undefined;
+  const src = typeof img === "string" ? img : typeof raw.imageUrl === "string" ? raw.imageUrl : typeof cur?.src === "string" ? cur.src : "";
+  if (!/^https?:\/\//i.test(src.trim())) return null;
+  return {
+    url: src.trim(),
+    credit: typeof cur?.credit === "string" ? cur.credit : undefined,
+    page: typeof cur?.page === "string" ? cur.page : undefined,
+    source: cur?.source === "wikipedia" || cur?.source === "openverse" ? cur.source : undefined,
+  };
+}
+export type ImportImage = { url: string; credit?: string; page?: string; source?: "wikipedia" | "openverse" };
+
+/** Nhập từ file JSON (bản sao lưu, kể cả từ bản extension cũ). Bỏ qua từ đã có.
+ *  Trả về `images`: các từ mới có link ảnh trong file, để trang sổ tải ảnh lần lượt (IMAGE_IMPORT). */
 export function importWords(items: unknown) {
   return enqueue(async () => {
     if (!Array.isArray(items)) return { ok: false, error: tr("bg.badFile") };
@@ -239,6 +256,7 @@ export function importWords(items: unknown) {
     const byKey = new Map(words.map((w) => [w.word.toLowerCase(), w]));
     const known = tagIndex(words);
     let added = 0;
+    const images: ({ id: string } & ImportImage)[] = [];
     for (const raw of items as Partial<Word>[]) {
       const word = normalize(raw?.word);
       if (!word || word.length > MAX_WORD_LEN || byKey.has(word.toLowerCase())) continue;
@@ -260,9 +278,11 @@ export function importWords(items: unknown) {
       words.push(entry);
       byKey.set(word.toLowerCase(), entry);
       added++;
+      const image = imageFromJson(raw as Record<string, unknown>);
+      if (image) images.push({ id: entry.id, ...image });
     }
     words.sort((a, b) => b.createdAt - a.createdAt);
     await setWords(words);
-    return { ok: true, added };
+    return { ok: true, added, images };
   });
 }

@@ -64,8 +64,6 @@ export interface WordImage {
   candidates?: ImageCandidate[];
   /** Đổi mỗi lần thay ảnh, để giao diện tải lại ảnh mới. */
   v?: number;
-  /** Đã tìm theo cách mới cho từ tiếng khác (Wikipedia đúng ngôn ngữ + từ dịch sang tiếng Anh). */
-  ml?: boolean;
 }
 
 export interface Word {
@@ -129,7 +127,8 @@ export interface Settings {
   keyTipHidden?: boolean;
   /** Tạm ẩn gợi ý tới thời điểm này (ms) — bấm ✕ mà không tích "Không hiện lại". */
   keyTipSnoozeUntil?: number;
-  /** Tự thêm ảnh minh hoạ (Wikipedia / Openverse) khi lưu từ. Mặc định bật. */
+  /** Tự tìm ảnh minh hoạ (Wikipedia / Openverse) khi LƯU từ. Mặc định bật.
+   *  (Không tự tìm khi mở trang sổ hay nhập file JSON — các từ đó tìm bằng "Tìm ảnh".) */
   autoImage?: boolean;
   accentColor?: string;
   customAccent?: string;

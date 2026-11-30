@@ -101,7 +101,7 @@ export default {
   "image.find": "Tìm ảnh",
   "image.noneFound": "Chưa tìm được ảnh phù hợp cho từ này.",
   "image.removed": "Bạn đã bỏ ảnh của từ này.",
-  "image.pending": "Đang chờ tìm ảnh…",
+  "image.pending": "Chưa có ảnh. Bấm \"Tìm ảnh\" hoặc tự thêm ảnh bên dưới.",
   "image.upload": "Tải ảnh lên",
   "image.dropHint": "hoặc dán ảnh / link (Ctrl+V), kéo thả ảnh vào đây",
   "image.dropHere": "Thả ảnh vào đây",

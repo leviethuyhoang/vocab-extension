@@ -7,6 +7,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
   import Eraser from "@lucide/svelte/icons/eraser";
+  import ImageIcon from "@lucide/svelte/icons/image";
   import Languages from "@lucide/svelte/icons/languages";
   import Layers from "@lucide/svelte/icons/layers";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -57,7 +58,7 @@
     type SortKey,
   } from "@/lib/vocab/filters.svelte";
 
-  import { fmt, locale, LOCALES, t } from "@/lib/i18n";
+  import { fmt, locale, LOCALES, t, type MessageKey } from "@/lib/i18n";
   import { needsMeaning } from "@/lib/lang";
   import { allTags, exportCsv, exportJson, hasTag, phoneticOf, sanitizeTags, tagName } from "@/lib/words";
   import { cn } from "@/lib/utils";
@@ -261,45 +262,63 @@
     });
   }
 
-  let translating = $state(false);
-  // Dịch các từ đang chọn (thanh thao tác hàng loạt): trang tự gửi từng từ cho background (2 từ cùng lúc),
-  // có tiến độ và nút Dừng. Chỉ dịch từ chưa có nghĩa trong số đã chọn.
-  // Từ không ra nghĩa được background đánh dấu (noMeaningAt) nên lần sau bỏ qua; lỗi chung
-  // (hết lượt dịch miễn phí, mất mạng, sai key) thì dừng ngay và báo đúng lỗi.
-  let progress = $state<{ done: number; total: number } | null>(null);
+  // ---------- Thao tác lần lượt trên các dòng đang chọn: "Dịch nghĩa", "Tìm ảnh" ----------
+  // Trang tự gửi từng từ cho background, có tiến độ và nút Dừng (bấm lại vào nút đang chạy).
+  // Lỗi của riêng một từ (có `code`: không ra nghĩa / không thấy ảnh) thì làm tiếp từ khác;
+  // lỗi chung (hết lượt, mất mạng, sai key, Openverse giới hạn lượt) thì dừng ngay và báo đúng lỗi.
+  type Job = "translate" | "image";
+  let job = $state<{ kind: Job; done: number; total: number } | null>(null);
+  const translating = $derived(job?.kind === "translate");
   let stopRequested = false;
-  async function translateMany(ids: string[]) {
-    const target = translateTarget($settings);
-    const only = new Set(ids);
-    // Đã chọn thì dịch cả từ từng "không ra nghĩa" (người dùng chủ động chọn), chỉ bỏ từ đã có nghĩa.
-    const queue = $words.filter((w) => only.has(w.id) && needsMeaning({ ...w, noMeaningAt: undefined }, target)).map((w) => w.id);
-    if (!queue.length) return toast.success($t("vocab.toast.nothingToTranslate"));
-    translating = true;
+
+  async function runJob(kind: Job, ids: string[], type: string, concurrency: number) {
+    const queue = [...ids];
+    job = { kind, done: 0, total: queue.length };
     stopRequested = false;
-    progress = { done: 0, total: queue.length };
     let ok = 0;
     let missed = 0;
     let fatal = "";
     const worker = async () => {
       while (queue.length && !stopRequested && !fatal) {
         const id = queue.shift()!;
-        const res = await send<{ ok: boolean; code?: string; error?: string }>({ type: "TRANSLATE", id });
+        const res = await send<{ ok: boolean; code?: string; error?: string }>({ type, id });
         if (res.ok) ok++;
         else if (res.code) missed++;
         else fatal = res.error || $t("common.unknownError");
-        if (progress) progress.done++;
+        if (job) job.done++;
       }
     };
-    await Promise.all([worker(), worker()]);
-    translating = false;
-    progress = null;
-    const parts = [];
-    if (ok) parts.push($t("vocab.toast.translated", { n: ok }));
-    if (missed) parts.push($t("vocab.toast.translateMissed", { n: missed }));
-    if (stopRequested) parts.push($t("vocab.toast.translateStopped"));
-    if (fatal) parts.push(fatal);
-    (fatal && !ok ? toast.error : toast.success)(parts.join(". ") || $t("vocab.toast.nothingToTranslate"));
+    await Promise.all(Array.from({ length: concurrency }, worker));
+    job = null;
+    return { ok, missed, fatal, stopped: stopRequested };
   }
+
+  function report(r: { ok: number; missed: number; fatal: string; stopped: boolean }, okKey: MessageKey, missKey: MessageKey) {
+    const parts = [];
+    if (r.ok) parts.push($t(okKey, { n: r.ok }));
+    if (r.missed) parts.push($t(missKey, { n: r.missed }));
+    if (r.stopped) parts.push($t("vocab.toast.translateStopped"));
+    if (r.fatal) parts.push(r.fatal);
+    (r.fatal && !r.ok ? toast.error : toast.success)(parts.join(". "));
+  }
+
+  /** Dịch các từ chưa có nghĩa trong số đang chọn (2 từ cùng lúc). Chọn lại từ từng "không ra nghĩa" thì vẫn dịch. */
+  async function translateMany(ids: string[]) {
+    const target = translateTarget($settings);
+    const only = new Set(ids);
+    const todo = $words.filter((w) => only.has(w.id) && needsMeaning({ ...w, noMeaningAt: undefined }, target)).map((w) => w.id);
+    if (!todo.length) return toast.success($t("vocab.toast.nothingToTranslate"));
+    report(await runJob("translate", todo, "TRANSLATE", 2), "vocab.toast.translated", "vocab.toast.translateMissed");
+  }
+
+  /** Tìm ảnh cho các từ đang chọn chưa có ảnh (lần lượt từng từ, để không bị Openverse / Wikipedia giới hạn lượt). */
+  async function findImagesMany(ids: string[]) {
+    const only = new Set(ids);
+    const todo = $words.filter((w) => only.has(w.id) && w.image?.status !== "ok").map((w) => w.id);
+    if (!todo.length) return toast.success($t("vocab.toast.imagesNone"));
+    report(await runJob("image", todo, "IMAGE_FIND", 1), "vocab.toast.imagesFound", "vocab.toast.imagesMissed");
+  }
+
 
 
   let speakingAll = $state(false);
@@ -349,7 +368,7 @@
 
   onMount(() => {
     send({ type: "ENRICH_MISSING" }); // bổ sung phiên âm cho từ cũ
-    send({ type: "IMAGE_MISSING" }); // tìm ảnh minh hoạ cho từ cũ (mỗi lần vài từ)
+    send({ type: "IMAGE_CLEANUP" }); // dọn ảnh của các từ đã xoá (ảnh chỉ tìm khi người dùng yêu cầu)
     // Mở từ popup (vocab.html#mic) để cấp quyền micro một lần cho extension: popup không tự hỏi quyền được.
     if (location.hash === "#mic") {
       navigator.mediaDevices
@@ -380,6 +399,23 @@
 <Toaster position="bottom-center" richColors closeButton />
 <ConfirmHost />
 <datalist id={tagListId}>{#each tags as { tag } (tag)}<option value={tag}></option>{/each}</datalist>
+
+{#snippet jobButton(kind: Job, icon: typeof Settings, label: string, progressKey: MessageKey, start: () => void)}
+  {@const Icon = icon}
+  <!-- Đang chạy: hiện tiến độ, bấm để dừng. Việc khác đang chạy: tạm khoá. -->
+  <Button
+    variant="outline"
+    size="sm"
+    disabled={!!job && job.kind !== kind}
+    onclick={() => (job?.kind === kind ? (stopRequested = true) : start())}
+    aria-live="polite"
+  >
+    {#if job?.kind === kind}
+      <LoaderCircle class="animate-spin" /> {$t(progressKey, { done: $fmt.num(job.done), total: $fmt.num(job.total) })}
+      <span class="ml-1 rounded bg-muted px-1.5 text-xs text-foreground">{$t("vocab.translateStop")}</span>
+    {:else}<Icon /> {label}{/if}
+  </Button>
+{/snippet}
 
 {#snippet dataItem(label: string, icon: typeof Settings, onclick: () => void, danger = false, disabled = false)}
   {@const Icon = icon}
@@ -620,17 +656,8 @@
       <b class="mx-2 text-sm">{$t("vocab.bulk.selected", num(selected.size))}</b>
       <Button variant="outline" size="sm" onclick={() => (bulkTagMode = "add")}><Tag /> {$t("vocab.bulk.addTag")}</Button>
       <Button variant="outline" size="sm" onclick={() => (bulkTagMode = "remove")}><Eraser /> {$t("vocab.removeTag")}</Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onclick={() => (translating ? (stopRequested = true) : translateMany([...selected]))}
-        aria-live="polite"
-      >
-        {#if translating && progress}
-          <LoaderCircle class="animate-spin" /> {$t("vocab.translateProgress", { done: $fmt.num(progress.done), total: $fmt.num(progress.total) })}
-          <span class="ml-1 rounded bg-muted px-1.5 text-xs text-foreground">{$t("vocab.translateStop")}</span>
-        {:else}<Languages /> {$t("vocab.bulk.translate")}{/if}
-      </Button>
+      {@render jobButton("translate", Languages, $t("vocab.bulk.translate"), "vocab.translateProgress", () => translateMany([...selected]))}
+      {@render jobButton("image", ImageIcon, $t("vocab.bulk.findImages"), "vocab.imageProgress", () => findImagesMany([...selected]))}
       <Button variant="outline" size="sm" onclick={reviewSelected}><Layers /> {$t("common.review")}</Button>
       <Button variant="outline" size="sm" onclick={speakSelected}>{#if speakingAll}<Square /> {$t("vocab.bulk.stopSpeaking")}{:else}<Volume2 /> {$t("vocab.bulk.speakAll")}{/if}</Button>
       <Button variant="outline" size="sm" onclick={copySelected}><Copy /> {$t("vocab.bulk.copy")}</Button>

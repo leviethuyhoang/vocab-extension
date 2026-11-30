@@ -118,7 +118,7 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
   còn lại để Google / MyMemory tự nhận diện. Kết quả lưu vào `Word.lang` (nhãn "JA", "FR"… cạnh từ),
   dùng để chọn giọng đọc, bỏ tra từ điển tiếng Anh và ẩn luyện phát âm.
 - Dịch nhiều từ: chỉ các dòng đang chọn (nút "Dịch nghĩa" trên thanh thao tác hàng loạt). Trang sổ tự gửi từng từ
-  (`TRANSLATE`, 2 từ cùng lúc), có tiến độ và nút Dừng; lỗi chung (hết lượt, mất mạng, sai key) thì dừng ngay.
+  (`TRANSLATE`, 2 từ cùng lúc; dùng chung `runJob` với "Tìm ảnh"), có tiến độ và nút Dừng; lỗi chung (hết lượt, mất mạng, sai key) thì dừng ngay.
   Từ không ra nghĩa được đánh dấu `Word.noMeaningAt` (đổi chữ thì xoá dấu).
 - Thêm dịch vụ mới: một mục trong `lib/translate-providers.ts`, hướng dẫn trong `lib/guides/<id>.ts`,
   chữ trong `lib/i18n/{vi,en}/guide.ts`, code gọi API trong `lib/background/translate.ts`.
@@ -149,7 +149,10 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
 
 ## Ảnh minh hoạ
 
-- Tự tìm khi lưu từ (tắt được trong Cài đặt): Wikipedia trước, rồi Openverse (ảnh giấy phép mở).
+- Tự tìm **khi lưu từ** (tắt được trong Cài đặt): Wikipedia trước, rồi Openverse (ảnh giấy phép mở).
+  **Không** tự tìm khi mở trang sổ hay nhập file JSON: các từ đó tìm bằng nút "Tìm ảnh" trong menu ảnh, hoặc chọn
+  nhiều dòng rồi bấm "Tìm ảnh" trên thanh thao tác hàng loạt (lần lượt từng từ, có tiến độ và nút Dừng).
+  Mở trang sổ chỉ dọn ảnh của các từ đã xoá (`IMAGE_CLEANUP`).
   Từ tiếng khác: Wikipedia đúng ngôn ngữ của từ, rồi dịch sang tiếng Anh để tìm thêm.
 - Tự đặt ảnh: tải lên, dán ảnh / link (Ctrl+V), kéo thả. Link bị trang chặn thì xin quyền riêng trang đó
   (`optional_host_permissions`).

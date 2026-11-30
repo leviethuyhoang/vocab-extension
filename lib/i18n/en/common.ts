@@ -107,7 +107,7 @@ export default {
   "image.find": "Find image",
   "image.noneFound": "No suitable image found for this word yet.",
   "image.removed": "You removed this word's image.",
-  "image.pending": "Waiting to look for an image…",
+  "image.pending": "No image yet. Click \"Find image\" or add your own below.",
   "image.upload": "Upload image",
   "image.dropHint": "or paste an image / link (Ctrl+V), or drop an image here",
   "image.dropHere": "Drop image here",

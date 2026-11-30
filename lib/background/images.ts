@@ -18,9 +18,10 @@ const DB_NAME = "vocab-images";
 const STORE = "images";
 const CANDIDATES = "candidates";
 const MAX_SIDE = 480;
-const RETRY_NONE_MS = 14 * 24 * 60 * 60 * 1000; // không tìm thấy ảnh: 14 ngày sau mới thử lại
 
+/** Cài đặt "Tự thêm ảnh minh hoạ khi lưu từ" (mặc định bật). */
 export const autoImageOn = async () => (await getSettings()).autoImage !== false;
+
 
 // ---------- IndexedDB ----------
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -276,26 +277,18 @@ async function useCandidate(w: Word, candidates: ImageCandidate[], start: number
   return null;
 }
 
-/** Tìm và gắn ảnh cho một từ. `force`: tìm lại cả khi đã có ảnh / đã bị xoá ảnh. */
-export async function findImage(id: string, { force = false } = {}) {
-  const w = (await getWord(id));
-  if (!w) return { ok: false, error: tr("bg.notFound") };
-  if (!force && w.image && !retryMultilingual(w) && (w.image.status !== "none" || Date.now() - w.image.checkedAt < RETRY_NONE_MS)) {
-    return { ok: true, skipped: true };
-  }
+/** Tìm và gắn ảnh cho một từ: khi lưu từ mới (nếu bật "Tự thêm ảnh minh hoạ"), hoặc khi người dùng yêu cầu
+ *  (nút "Tìm ảnh" của từng từ, "Tìm ảnh" cho các dòng đang chọn). Không tự tìm khi mở trang sổ / nhập file JSON.
+ *  Lỗi `code: "notFound"` là của riêng từ này; lỗi khác (Openverse giới hạn lượt, mất mạng) ném ra ngoài. */
+export async function findImage(id: string) {
+  const w = await getWord(id);
+  if (!w) return { ok: false, code: "notFound", error: tr("bg.notFound") };
   const candidates = await searchImages(w);
-  if (!candidates.length && !hasLetter(w.word)) {
-    await saveMeta(w.id, w.word, { status: "none", checkedAt: Date.now(), ml: true });
-    return { ok: false, error: tr("bg.imageNotFound") };
-  }
-  const done = await useCandidate(w, candidates, 0);
+  const done = candidates.length ? await useCandidate(w, candidates, 0) : null;
   if (done) return done;
-  await saveMeta(w.id, w.word, { status: "none", checkedAt: Date.now(), ml: true });
-  return { ok: false, error: tr("bg.imageNotFound") };
+  await saveMeta(w.id, w.word, { status: "none", checkedAt: Date.now() });
+  return { ok: false, code: "notFound", error: tr("bg.imageNotFound") };
 }
-
-/** Từ tiếng khác từng bị bỏ qua (bản cũ chỉ tìm ảnh cho từ tiếng Anh): tìm lại ngay, không chờ hạn thử lại. */
-const retryMultilingual = (w: Word) => w.image?.status === "none" && !w.image.ml && !looksEnglish(w.word);
 
 /**
  * Ảnh ứng viên cho một từ:
@@ -320,7 +313,7 @@ export async function nextImage(id: string) {
   const w = (await getWord(id));
   if (!w) return { ok: false, error: tr("bg.notFound") };
   const list = await candidatesOf(w);
-  if (list.length < 2) return findImage(id, { force: true });
+  if (list.length < 2) return findImage(id);
   const from = ((w.image?.index ?? 0) + 1) % list.length;
   return (await useCandidate(w, list, from)) ?? (await useCandidate(w, list, 0)) ?? { ok: false, error: tr("bg.imageNotFound") };
 }
@@ -386,27 +379,8 @@ export async function removeImage(id: string) {
   return { ok: true };
 }
 
-/** Gắn ảnh cho các từ chưa có (tối đa `limit` từ mỗi lần, lần lượt để không bị giới hạn lượt gọi). */
-let running = false;
-export async function imageMissing(limit = 8) {
-  if (running || !(await autoImageOn())) return { ok: true, skipped: true };
-  running = true;
-  let done = 0;
-  try {
-    const words = await getWords();
-    await cleanupOrphans(words).catch(() => {});
-    const todo = words
-      .filter((w) => !w.image || retryMultilingual(w) || (w.image.status === "none" && Date.now() - w.image.checkedAt > RETRY_NONE_MS))
-      .slice(0, limit);
-    for (const w of todo) {
-      try {
-        if ((await findImage(w.id)).ok) done++;
-      } catch {
-        break; // mất mạng / hết lượt: dừng, lần sau thử tiếp
-      }
-    }
-  } finally {
-    running = false;
-  }
-  return { ok: true, done };
+/** Xoá ảnh / danh sách ảnh dự phòng của các từ không còn trong sổ (chạy khi mở trang sổ). */
+export async function cleanupImages() {
+  await cleanupOrphans(await getWords()).catch(() => {});
+  return { ok: true };
 }

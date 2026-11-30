@@ -158,7 +158,7 @@ function saveWordNow({ word: rawWord, meaning: rawMeaning = "", meaningAuto = fa
     words.unshift(entry);
     await setWords(words);
     enrichWord(entry.id).catch(() => {}); // tra từ điển ngầm để có phiên âm + file đọc
-    autoImageOn().then((on) => void (on && findImage(entry.id).catch(() => {}))); // tìm ảnh minh hoạ ngầm
+    autoImageOn().then((on) => void (on && findImage(entry.id).catch(() => {}))); // tìm ảnh minh hoạ ngầm khi lưu từ
     return { ok: true, entry };
   });
 }
@@ -197,7 +197,7 @@ export function updateWord(id: string, changes: { word?: string; meaning?: strin
     await setWords(words);
     if (renamed) {
       enrichWord(id).catch(() => {});
-      autoImageOn().then((on) => void (on && findImage(id).catch(() => {})));
+      autoImageOn().then((on) => void (on && findImage(id).catch(() => {}))); // đổi chữ: tìm ảnh cho chữ mới
     }
     return { ok: true };
   });

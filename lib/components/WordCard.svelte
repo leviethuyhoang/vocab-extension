@@ -60,7 +60,8 @@
 </script>
 
 <li class="flex gap-2.5 rounded-lg border bg-card px-3 py-2 text-sm">
-  {#if w.image?.status === "ok"}<ImageMenu {w} size="size-12" {onerror} />{/if}
+  <!-- Luôn có khung ảnh (giống bảng sổ): chưa có ảnh thì hiện icon, bấm vào để tìm / dán / tải ảnh. -->
+  <ImageMenu {w} size="size-12" {onerror} />
   <div class="min-w-0 flex-1">
   <!-- Từ / cụm từ dài: phần chữ tự xuống dòng (ngắt giữa từ nếu cần), các nút sửa / xoá luôn ở góc phải. -->
   <div class="flex items-start gap-1">

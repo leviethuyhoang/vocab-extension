@@ -11,6 +11,7 @@
   import Search from "@lucide/svelte/icons/search";
   import Link from "@lucide/svelte/icons/link";
   import Upload from "@lucide/svelte/icons/upload";
+  import X from "@lucide/svelte/icons/x";
   import * as Popover from "@/lib/components/ui/popover";
   import { buttonVariants } from "@/lib/components/ui/button";
   import IconButton from "./IconButton.svelte";
@@ -94,6 +95,19 @@
     }
   }
 
+  // Esc chỉ đóng menu ảnh (bắt trước, để bảng nổi / hộp thoại bên ngoài không đóng theo).
+  $effect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      open = false;
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+
   // Dán ảnh hoặc link ảnh (Ctrl+V / ⌘V) khi menu đang mở (trừ khi đang gõ trong ô link).
   $effect(() => {
     if (!open) return;
@@ -154,6 +168,11 @@
     {@render thumb()}
   </Popover.Trigger>
   <Popover.Content class="w-72 gap-3 p-3" align="start">
+    <!-- Tiêu đề: từ đang sửa ảnh + nút đóng (hoặc Esc) -->
+    <div class="-mt-1 -mr-1.5 -mb-1 flex items-center gap-2">
+      <span class="min-w-0 flex-1 truncate text-sm font-semibold">{w.word}</span>
+      <IconButton label={$t("common.closeEsc")} size="icon-xs" variant="ghost" class="text-muted-foreground" onclick={() => (open = false)}><X /></IconButton>
+    </div>
     <div
       class={cn("flex flex-col gap-2 rounded-md transition", dragging && "bg-brand-soft outline-2 outline-primary outline-dashed")}
       role="group"

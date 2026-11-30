@@ -86,7 +86,6 @@
   const tags = $derived(allTags($words));
   const untagged = $derived($words.filter((w) => !(w.tags || []).length).length);
   const due = $derived($words.filter((w) => w.meaning && srsIsDue(w)).length);
-  const missingMeaning = $derived($words.filter((w) => needsMeaning(w, translateTarget($settings))).length);
 
   // ---------- Virtual scroll (useVirtualizer của shadcn-svelte, bọc TanStack Virtual) ----------
   // Chỉ vẽ các dòng đang nằm trong khung cuộn (+ vài dòng đệm), dù danh sách có hàng chục nghìn từ.
@@ -263,15 +262,17 @@
   }
 
   let translating = $state(false);
-  // Dịch hàng loạt: trang tự gửi từng từ cho background (2 từ cùng lúc), có tiến độ và nút Dừng.
+  // Dịch các từ đang chọn (thanh thao tác hàng loạt): trang tự gửi từng từ cho background (2 từ cùng lúc),
+  // có tiến độ và nút Dừng. Chỉ dịch từ chưa có nghĩa trong số đã chọn.
   // Từ không ra nghĩa được background đánh dấu (noMeaningAt) nên lần sau bỏ qua; lỗi chung
   // (hết lượt dịch miễn phí, mất mạng, sai key) thì dừng ngay và báo đúng lỗi.
   let progress = $state<{ done: number; total: number } | null>(null);
   let stopRequested = false;
-  async function translateMany(ids?: string[]) {
+  async function translateMany(ids: string[]) {
     const target = translateTarget($settings);
-    const only = ids ? new Set(ids) : null;
-    const queue = $words.filter((w) => (!only || only.has(w.id)) && needsMeaning(w, target)).map((w) => w.id);
+    const only = new Set(ids);
+    // Đã chọn thì dịch cả từ từng "không ra nghĩa" (người dùng chủ động chọn), chỉ bỏ từ đã có nghĩa.
+    const queue = $words.filter((w) => only.has(w.id) && needsMeaning({ ...w, noMeaningAt: undefined }, target)).map((w) => w.id);
     if (!queue.length) return toast.success($t("vocab.toast.nothingToTranslate"));
     translating = true;
     stopRequested = false;
@@ -551,20 +552,6 @@
           {/each}
         {/if}
         <span class="flex-1"></span>
-        {#if missingMeaning || translating}
-          <Button
-            variant="outline"
-            size="sm"
-            class="text-brand-text"
-            onclick={() => (translating ? (stopRequested = true) : translateMany())}
-            aria-live="polite"
-          >
-            {#if translating && progress}
-              <LoaderCircle class="animate-spin" /> {$t("vocab.translateProgress", { done: $fmt.num(progress.done), total: $fmt.num(progress.total) })}
-              <span class="ml-1 rounded bg-muted px-1.5 text-xs text-foreground">{$t("vocab.translateStop")}</span>
-            {:else}<Languages /> {$t("vocab.translateMissing", num(missingMeaning))}{/if}
-          </Button>
-        {/if}
         {#if f.active}
           <Button size="sm" class="font-semibold shadow-sm" onclick={() => { f.clearAll(); searchText = ""; }}><X /> {$t("vocab.clearFilters")}</Button>
         {/if}
@@ -633,7 +620,17 @@
       <b class="mx-2 text-sm">{$t("vocab.bulk.selected", num(selected.size))}</b>
       <Button variant="outline" size="sm" onclick={() => (bulkTagMode = "add")}><Tag /> {$t("vocab.bulk.addTag")}</Button>
       <Button variant="outline" size="sm" onclick={() => (bulkTagMode = "remove")}><Eraser /> {$t("vocab.removeTag")}</Button>
-      <Button variant="outline" size="sm" disabled={translating} onclick={() => translateMany([...selected])}><Languages /> {$t("vocab.bulk.translate")}</Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={() => (translating ? (stopRequested = true) : translateMany([...selected]))}
+        aria-live="polite"
+      >
+        {#if translating && progress}
+          <LoaderCircle class="animate-spin" /> {$t("vocab.translateProgress", { done: $fmt.num(progress.done), total: $fmt.num(progress.total) })}
+          <span class="ml-1 rounded bg-muted px-1.5 text-xs text-foreground">{$t("vocab.translateStop")}</span>
+        {:else}<Languages /> {$t("vocab.bulk.translate")}{/if}
+      </Button>
       <Button variant="outline" size="sm" onclick={reviewSelected}><Layers /> {$t("common.review")}</Button>
       <Button variant="outline" size="sm" onclick={speakSelected}>{#if speakingAll}<Square /> {$t("vocab.bulk.stopSpeaking")}{:else}<Volume2 /> {$t("vocab.bulk.speakAll")}{/if}</Button>
       <Button variant="outline" size="sm" onclick={copySelected}><Copy /> {$t("vocab.bulk.copy")}</Button>

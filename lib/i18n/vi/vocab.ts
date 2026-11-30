@@ -84,7 +84,6 @@ export default {
   "vocab.chip.saved": "Lưu {when}",
   "vocab.chip.removeTag": "Bỏ lọc tag {tag}",
   "vocab.chip.remove": "Bỏ lọc: {label}",
-  "vocab.translateMissing": "Dịch {count} từ chưa có nghĩa",
   "vocab.translateProgress": "Đang dịch {done}/{total}…",
   "vocab.translateStop": "Dừng",
   "vocab.clearFilters": "Xoá bộ lọc",

@@ -83,7 +83,6 @@ export default {
   "vocab.chip.saved": "Saved {when}",
   "vocab.chip.removeTag": "Remove tag filter {tag}",
   "vocab.chip.remove": "Remove filter: {label}",
-  "vocab.translateMissing": "Translate {count} words without a meaning",
   "vocab.translateProgress": "Translating {done}/{total}…",
   "vocab.translateStop": "Stop",
   "vocab.translateMissing_one": "Translate {count} word without a meaning",

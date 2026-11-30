@@ -9,7 +9,7 @@ import { onLocaleChange, tr } from "@/lib/i18n/bg";
 import type { Result, SaveData } from "@/lib/types";
 import { enrichMissing } from "@/lib/background/dictionary";
 import { speakWord } from "@/lib/background/speech";
-import { fillMeaning, testTranslate, translateDetailed, translateMissing, translateText } from "@/lib/background/translate";
+import { fillMeaning, testTranslate, translateDetailed, translateText } from "@/lib/background/translate";
 import {
   bulkTags,
   deleteAllWords,
@@ -105,7 +105,6 @@ export default defineBackground(() => {
     // Có id: dịch và điền nghĩa cho từ đã lưu. Có text: chỉ dịch thử (gợi ý trong ô nhập).
     TRANSLATE: (m) =>
       m.id ? fillMeaning(m.id, { overwrite: !!m.overwrite }) : translateText(m.text || "").then((meaning) => ({ ok: true, meaning })),
-    TRANSLATE_MISSING: (m) => translateMissing(m),
     TRANSLATE_TEST: (m) => testTranslate(m.provider, m.apiKey),
 
     // ---------- Thẻ tra từ khi bôi đen ----------

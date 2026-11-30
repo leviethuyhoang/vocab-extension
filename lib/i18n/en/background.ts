@@ -30,7 +30,6 @@ export default {
   "bg.translateErrorGeneric": "Translation service error",
 "bg.sameLang": "\"{word}\" is already in your \"Translate to\" language",
   "bg.noMeaning": "Couldn't find a meaning for \"{word}\"",
-  "bg.translatingBusy": "Already translating, please wait",
   "bg.imageNotFound": "No suitable image found",
   "bg.imageQuota": "Openverse is rate-limiting image searches, try again in a few minutes",
   "bg.badImage": "Invalid image",

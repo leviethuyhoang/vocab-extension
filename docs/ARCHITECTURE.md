@@ -117,6 +117,9 @@ luyện phát âm chỉ tạo khi bấm lần đầu. Gõ tìm với 5.000 từ:
   chữ viết rõ ràng (Việt có dấu, Nhật, Hàn, Thái, Nga; chữ Hán xem câu ngữ cảnh có kana không) đoán trước;
   còn lại để Google / MyMemory tự nhận diện. Kết quả lưu vào `Word.lang` (nhãn "JA", "FR"… cạnh từ),
   dùng để chọn giọng đọc, bỏ tra từ điển tiếng Anh và ẩn luyện phát âm.
+- Dịch hàng loạt (nút "Dịch N từ chưa có nghĩa", thao tác hàng loạt): trang sổ tự gửi từng từ (`TRANSLATE`, 2 từ
+  cùng lúc), có tiến độ và nút Dừng; lỗi chung (hết lượt, mất mạng, sai key) thì dừng ngay. Từ không ra nghĩa được
+  đánh dấu `Word.noMeaningAt` nên lần sau bỏ qua (đổi chữ thì xoá dấu; nút "Dịch" trên từng dòng vẫn thử lại được).
 - Thêm dịch vụ mới: một mục trong `lib/translate-providers.ts`, hướng dẫn trong `lib/guides/<id>.ts`,
   chữ trong `lib/i18n/{vi,en}/guide.ts`, code gọi API trong `lib/background/translate.ts`.
 

@@ -263,16 +263,43 @@
   }
 
   let translating = $state(false);
+  // Dịch hàng loạt: trang tự gửi từng từ cho background (2 từ cùng lúc), có tiến độ và nút Dừng.
+  // Từ không ra nghĩa được background đánh dấu (noMeaningAt) nên lần sau bỏ qua; lỗi chung
+  // (hết lượt dịch miễn phí, mất mạng, sai key) thì dừng ngay và báo đúng lỗi.
+  let progress = $state<{ done: number; total: number } | null>(null);
+  let stopRequested = false;
   async function translateMany(ids?: string[]) {
+    const target = translateTarget($settings);
+    const only = ids ? new Set(ids) : null;
+    const queue = $words.filter((w) => (!only || only.has(w.id)) && needsMeaning(w, target)).map((w) => w.id);
+    if (!queue.length) return toast.success($t("vocab.toast.nothingToTranslate"));
     translating = true;
-    const res = await send<{ ok: boolean; done?: number; failed?: number; error?: string }>({ type: "TRANSLATE_MISSING", ids });
+    stopRequested = false;
+    progress = { done: 0, total: queue.length };
+    let ok = 0;
+    let missed = 0;
+    let fatal = "";
+    const worker = async () => {
+      while (queue.length && !stopRequested && !fatal) {
+        const id = queue.shift()!;
+        const res = await send<{ ok: boolean; code?: string; error?: string }>({ type: "TRANSLATE", id });
+        if (res.ok) ok++;
+        else if (res.code) missed++;
+        else fatal = res.error || $t("common.unknownError");
+        if (progress) progress.done++;
+      }
+    };
+    await Promise.all([worker(), worker()]);
     translating = false;
+    progress = null;
     const parts = [];
-    if (res.done) parts.push($t("vocab.toast.translated", { n: res.done }));
-    if (res.failed) parts.push($t("vocab.toast.translateMissed", { n: res.failed }));
-    if (res.error) parts.push(res.error);
-    (res.ok ? toast.success : toast.error)(parts.join(". ") || $t("vocab.toast.nothingToTranslate"));
+    if (ok) parts.push($t("vocab.toast.translated", { n: ok }));
+    if (missed) parts.push($t("vocab.toast.translateMissed", { n: missed }));
+    if (stopRequested) parts.push($t("vocab.toast.translateStopped"));
+    if (fatal) parts.push(fatal);
+    (fatal && !ok ? toast.error : toast.success)(parts.join(". ") || $t("vocab.toast.nothingToTranslate"));
   }
+
 
   let speakingAll = $state(false);
   async function speakSelected() {
@@ -525,8 +552,17 @@
         {/if}
         <span class="flex-1"></span>
         {#if missingMeaning || translating}
-          <Button variant="outline" size="sm" class="text-brand-text" disabled={translating} onclick={() => translateMany()}>
-            {#if translating}<LoaderCircle class="animate-spin" /> {$t("translate.busy")}{:else}<Languages /> {$t("vocab.translateMissing", num(missingMeaning))}{/if}
+          <Button
+            variant="outline"
+            size="sm"
+            class="text-brand-text"
+            onclick={() => (translating ? (stopRequested = true) : translateMany())}
+            aria-live="polite"
+          >
+            {#if translating && progress}
+              <LoaderCircle class="animate-spin" /> {$t("vocab.translateProgress", { done: $fmt.num(progress.done), total: $fmt.num(progress.total) })}
+              <span class="ml-1 rounded bg-muted px-1.5 text-xs text-foreground">{$t("vocab.translateStop")}</span>
+            {:else}<Languages /> {$t("vocab.translateMissing", num(missingMeaning))}{/if}
           </Button>
         {/if}
         {#if f.active}

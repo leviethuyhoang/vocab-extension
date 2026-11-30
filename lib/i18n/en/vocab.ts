@@ -84,6 +84,8 @@ export default {
   "vocab.chip.removeTag": "Remove tag filter {tag}",
   "vocab.chip.remove": "Remove filter: {label}",
   "vocab.translateMissing": "Translate {count} words without a meaning",
+  "vocab.translateProgress": "Translating {done}/{total}…",
+  "vocab.translateStop": "Stop",
   "vocab.translateMissing_one": "Translate {count} word without a meaning",
   "vocab.clearFilters": "Clear filters",
 
@@ -157,6 +159,7 @@ export default {
   "vocab.toast.translated": "Translated {n} words",
   "vocab.toast.translated_one": "Translated {n} word",
   "vocab.toast.translateMissed": "No meaning found for {n} words",
+  "vocab.toast.translateStopped": "Stopped",
   "vocab.toast.translateMissed_one": "No meaning found for {n} word",
   "vocab.toast.nothingToTranslate": "No words need translating",
   "vocab.toast.copied": "Copied {n} words",

@@ -28,7 +28,6 @@ export default {
   "bg.translateErrorGeneric": "Dịch vụ dịch lỗi",
   "bg.sameLang": "\"{word}\" đã cùng ngôn ngữ với mục \"Dịch sang\", không cần dịch",
   "bg.noMeaning": "Không tìm được nghĩa của \"{word}\"",
-  "bg.translatingBusy": "Đang dịch, chờ chút nhé",
   "bg.imageNotFound": "Không tìm thấy ảnh phù hợp",
   "bg.imageQuota": "Openverse tạm giới hạn lượt tìm ảnh, thử lại sau ít phút",
   "bg.badImage": "Ảnh không hợp lệ",

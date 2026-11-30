@@ -157,56 +157,31 @@ export async function fillMeaning(id: string, { overwrite = false } = {}) {
   const target = await getWord(id);
   if (!target) return { ok: false, error: tr("bg.notFound") };
   if (target.meaning && !overwrite) return { ok: true, meaning: target.meaning, skipped: true };
-  if (!hasLetter(target.word)) return { ok: false, error: tr("bg.noMeaning", { word: target.word }) };
+  if (!hasLetter(target.word)) return { ok: false, code: "noMeaning", error: tr("bg.noMeaning", { word: target.word }) };
   const { text: meaning, from, same } = await translateDetailed(target.word, { from: target.lang, context: target.context });
   // Ghi nhớ ngôn ngữ gốc đã nhận ra (để đọc đúng giọng, không tra từ điển tiếng Anh cho từ tiếng khác).
   const lang = from && from !== target.lang ? from : undefined;
   if (!meaning) {
-    if (lang) await setLang(id, target.word, lang);
-    return { ok: false, error: same ? tr("bg.sameLang", { word: target.word }) : tr("bg.noMeaning", { word: target.word }) };
+    // Không ra nghĩa (tên riêng, từ gõ sai…): đánh dấu để lần dịch hàng loạt sau bỏ qua, không thử mãi.
+    await enqueue(() =>
+      patchWord(id, (w) => {
+        if (w.word.toLowerCase() !== target.word.toLowerCase()) return false;
+        if (lang) w.lang = lang;
+        if (!same) w.noMeaningAt = Date.now();
+      })
+    );
+    // `code`: lỗi của riêng từ này (dịch tiếp các từ khác); lỗi không có code = lỗi chung (mất mạng, hết lượt…).
+    return same
+      ? { ok: false, code: "sameLang", error: tr("bg.sameLang", { word: target.word }) }
+      : { ok: false, code: "noMeaning", error: tr("bg.noMeaning", { word: target.word }) };
   }
   await enqueue(() =>
     patchWord(id, (w) => {
       if (!(overwrite || !w.meaning) || w.word.toLowerCase() !== target.word.toLowerCase()) return false;
       Object.assign(w, { meaning, meaningAuto: true, updatedAt: Date.now() }, lang ? { lang } : {});
+      delete w.noMeaningAt;
     })
   );
   return { ok: true, meaning };
 }
 
-function setLang(id: string, word: string, lang: string) {
-  return enqueue(() =>
-    patchWord(id, (w) => {
-      if (w.word.toLowerCase() !== word.toLowerCase()) return false;
-      w.lang = lang;
-    })
-  );
-}
-
-/** Dịch lần lượt các từ chưa có nghĩa (tất cả, hoặc trong danh sách ids). */
-let translatingAll = false;
-export async function translateMissing({ ids, limit = 50 }: { ids?: string[]; limit?: number } = {}) {
-  if (translatingAll) return { ok: false, error: tr("bg.translatingBusy") };
-  translatingAll = true;
-  const only = ids ? new Set(ids) : null;
-  let done = 0;
-  let failed = 0;
-  try {
-    const target = translateTarget(await getSettings());
-    const todo = (await getWords())
-      .filter((w) => needsMeaning(w, target) && (!only || only.has(w.id)))
-      .slice(0, limit);
-    for (const w of todo) {
-      try {
-        const res = await fillMeaning(w.id);
-        res.ok ? done++ : failed++;
-      } catch (e) {
-        // mất mạng / hết lượt: dừng
-        return { ok: done > 0, done, failed, error: (e as Error)?.message || String(e) };
-      }
-    }
-    return { ok: true, done, failed };
-  } finally {
-    translatingAll = false;
-  }
-}

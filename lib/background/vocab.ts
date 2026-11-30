@@ -177,6 +177,7 @@ export function updateWord(id: string, changes: { word?: string; meaning?: strin
       if (clash) return { ok: false, error: tr("bg.exists", { word: clash.word }) };
       if (word.toLowerCase() !== w.word.toLowerCase()) {
         delete w.dict; // đổi từ thì phiên âm cũ không còn đúng
+        delete w.noMeaningAt; // chữ mới: cho dịch tự động thử lại
         const g = guessSourceLang(word); // đổi từ thì ngôn ngữ cũng có thể đổi
         if (g && g !== "en") w.lang = g;
         else delete w.lang;

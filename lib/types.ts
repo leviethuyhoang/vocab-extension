@@ -76,6 +76,8 @@ export interface Word {
   meaningAuto?: boolean;
   /** Ngôn ngữ của từ (vd. "ja", "fr"), do dịch vụ dịch nhận ra. Không có = tiếng Anh. */
   lang?: string;
+  /** Lúc dịch tự động không ra nghĩa (vd. tên riêng, từ gõ sai): bỏ qua khi dịch hàng loạt. Đổi chữ thì xoá. */
+  noMeaningAt?: number;
   context: string;
   url: string;
   title: string;

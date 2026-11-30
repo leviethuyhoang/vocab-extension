@@ -85,6 +85,8 @@ export default {
   "vocab.chip.removeTag": "Bỏ lọc tag {tag}",
   "vocab.chip.remove": "Bỏ lọc: {label}",
   "vocab.translateMissing": "Dịch {count} từ chưa có nghĩa",
+  "vocab.translateProgress": "Đang dịch {done}/{total}…",
+  "vocab.translateStop": "Dừng",
   "vocab.clearFilters": "Xoá bộ lọc",
 
   // Bảng
@@ -154,6 +156,7 @@ export default {
   "vocab.toast.tagsRemoved": "Đã gỡ {tags} khỏi {n} từ",
   "vocab.toast.translated": "Đã dịch {n} từ",
   "vocab.toast.translateMissed": "{n} từ không tìm được nghĩa",
+  "vocab.toast.translateStopped": "Đã dừng",
   "vocab.toast.nothingToTranslate": "Không có từ nào cần dịch",
   "vocab.toast.copied": "Đã sao chép {n} từ",
   "vocab.toast.copyFailed": "Không sao chép được",

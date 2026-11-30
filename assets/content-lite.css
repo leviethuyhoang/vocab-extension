@@ -1,6 +1,8 @@
 /* Giao diện của content script NHẸ (entrypoints/content/index.ts): chỉ nút "Tra | Lưu từ" và nút nổi.
    CSS viết tay, không Tailwind (nhỏ gọn cho mọi trang). Màu lấy từ biến của theme (applyTheme gắn
    --brand, --brand-hover, --brand-foreground lên .vs-root); giao diện giống hệt bản đầy đủ (content.css). */
+@import "./fab.css";
+
 :host {
   all: initial;
 }
@@ -66,7 +68,7 @@
   background: color-mix(in srgb, var(--brand-foreground, #fff) 30%, transparent);
 }
 
-/* Nút nổi */
+/* Nút nổi (màu, bóng, hiệu ứng: xem fab.css) */
 .vl-fab {
   pointer-events: auto;
   position: fixed;
@@ -76,24 +78,11 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: var(--brand, #2563eb) !important;
-  color: var(--brand-foreground, #fff) !important;
   cursor: grab !important;
   touch-action: none;
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  transition: background-color 0.15s, transform 0.15s, box-shadow 0.15s, right 0.45s cubic-bezier(0.16, 1, 0.3, 1), bottom 0.45s cubic-bezier(0.16, 1, 0.3, 1); /* nhanh lúc đầu, chậm dần khi tới mép */
 }
-.vl-fab:hover {
-  background: var(--brand-hover, #1d4ed8) !important;
-}
-.vl-fab:active {
-  transform: scale(0.95);
-}
-.vl-fab.vl-dragging {
-  transition: transform 0.15s, box-shadow 0.15s; /* đang kéo: nút bám theo chuột, không trượt */
-  transform: scale(1.05);
+.vl-fab[data-dragging] {
   cursor: grabbing !important;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 }
 .vl-badge {
   position: absolute;

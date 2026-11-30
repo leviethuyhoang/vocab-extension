@@ -1,0 +1,43 @@
+/* Giao diện nút nổi (dùng chung: script nhẹ content-lite.css và bảng nổi đầy đủ content.css).
+   Màu phẳng theo màu nhấn (--brand) + bóng đổ mềm nhiều lớp (bóng gần đậm, bóng xa nhạt, pha chút màu
+   nhấn) để nút nổi hẳn lên khỏi trang. Trạng thái: [data-dragging] khi đang kéo,
+   [aria-expanded="true"] khi bảng đang mở. */
+.vs-fab {
+  --fab-shadow:
+    0 1px 2px rgb(0 0 0 / 0.16),
+    0 4px 8px -2px rgb(0 0 0 / 0.16),
+    0 10px 22px -6px color-mix(in srgb, var(--brand, #2563eb) 45%, rgb(0 0 0 / 0.35));
+  --fab-ring: 0 0 0 0 transparent;
+  background: var(--brand, #2563eb) !important;
+  color: var(--brand-foreground, #fff) !important;
+  box-shadow: var(--fab-shadow), var(--fab-ring);
+  scale: 1;
+  transition:
+    background-color 0.15s,
+    scale 0.15s,
+    box-shadow 0.2s,
+    right 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 0.45s cubic-bezier(0.16, 1, 0.3, 1); /* trượt về mép: nhanh lúc đầu, chậm dần khi tới mép */
+}
+.vs-fab:hover {
+  background: var(--brand-hover, #1d4ed8) !important;
+  --fab-shadow:
+    0 2px 4px rgb(0 0 0 / 0.16),
+    0 8px 14px -4px rgb(0 0 0 / 0.18),
+    0 16px 30px -8px color-mix(in srgb, var(--brand, #2563eb) 50%, rgb(0 0 0 / 0.35));
+}
+.vs-fab:active {
+  scale: 0.95;
+}
+.vs-fab[aria-expanded="true"] {
+  --fab-ring: 0 0 0 4px color-mix(in srgb, var(--brand, #2563eb) 25%, transparent);
+}
+/* Đang kéo: bóng to và xa hơn như được nhấc lên; bám theo chuột, không trượt. */
+.vs-fab[data-dragging] {
+  scale: 1.05;
+  --fab-shadow:
+    0 4px 8px rgb(0 0 0 / 0.14),
+    0 16px 24px -6px rgb(0 0 0 / 0.2),
+    0 26px 44px -12px color-mix(in srgb, var(--brand, #2563eb) 50%, rgb(0 0 0 / 0.4));
+  transition: background-color 0.15s, scale 0.15s, box-shadow 0.2s;
+}

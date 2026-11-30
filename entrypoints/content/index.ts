@@ -67,7 +67,7 @@ export default defineContentScript({
         pill.hidden = true;
         fab = document.createElement("button");
         fab.type = "button";
-        fab.className = "vl-fab";
+        fab.className = "vl-fab vs-fab";
         fab.innerHTML = svg(ICON_BOOK, 20);
         badge = document.createElement("span");
         badge.className = "vl-badge";
@@ -191,7 +191,7 @@ export default defineContentScript({
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
       if (!drag.moved) {
         drag.moved = true;
-        fab.classList.add("vl-dragging");
+        fab.dataset.dragging = "";
       }
       fabPos = { right: clamp(drag.right - dx, 4, viewW() - FAB - 4), bottom: clamp(drag.bottom - dy, 4, viewH() - FAB - 4) };
       placeFab();
@@ -200,7 +200,7 @@ export default defineContentScript({
       if (!drag) return;
       const moved = drag.moved;
       drag = null;
-      fab.classList.remove("vl-dragging");
+      delete fab.dataset.dragging;
       if (!commit) return;
       if (moved) {
         // Neo vào mép (nếu bật) rồi lưu vị trí (đọc cài đặt mới nhất rồi ghi, giống updateSettings của giao diện).

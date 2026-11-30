@@ -325,12 +325,11 @@
             bind:this={fabEl}
             type="button"
             class={cn(
-              "pointer-events-auto fixed flex size-11 cursor-grab touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:bg-brand-hover active:scale-95",
-              // Trượt mượt khi neo vào mép (không áp dụng lúc đang kéo, để nút bám theo chuột).
-              !dragging && "[transition-property:right,bottom,background-color,box-shadow,transform] duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)]", // nhanh lúc đầu, chậm dần khi tới mép
-              dragging && "scale-105 cursor-grabbing shadow-xl",
-              open && "ring-4 ring-primary/25"
+              // Màu, bóng 3D và hiệu ứng (kể cả trượt về mép): assets/fab.css
+              "vs-fab pointer-events-auto fixed flex size-11 cursor-grab touch-none items-center justify-center rounded-full",
+              dragging && "cursor-grabbing"
             )}
+            data-dragging={dragging ? "" : undefined}
             style="right:{fabPos.right}px;bottom:{fabPos.bottom}px"
             title={$t("content.fabTitle")}
             aria-label={$t("app.name")}

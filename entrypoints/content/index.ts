@@ -8,12 +8,12 @@
 import "@/assets/content-lite.css";
 import { fitsAutoLookup, pillPosition, readSelection, selectionForMessage, type Selected } from "@/lib/content/selection";
 import { bringToFront, setupTopLayer } from "@/lib/content/top-layer";
+import { droppedFab, FAB, placeFab as fabPlacement } from "@/lib/content/fab";
 import { applyTheme, THEMES } from "@/lib/theme";
 import type { ResolvedTheme, Settings } from "@/lib/types";
 import { STATS_KEY, type WordStats } from "@/lib/word-keys";
 import type { InitialAction } from "./FloatingUI.svelte";
 
-const FAB = 44;
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
 // Chữ trên giao diện nhẹ (chỉ vài câu, không nạp cả từ điển i18n).
@@ -92,10 +92,14 @@ export default defineContentScript({
       fab.hidden = settings.showFab === false;
       badge.textContent = total > 99 ? "99+" : String(total);
       badge.hidden = !total;
-      const p = settings.fabPos || { right: 20, bottom: 20 };
-      fabPos = { right: clamp(p.right, 4, innerWidth - FAB - 4), bottom: clamp(p.bottom, 4, innerHeight - FAB - 4) };
+      const { right, bottom } = fabPlacement(settings, viewW(), viewH());
+      fabPos = { right, bottom };
       placeFab();
     }
+    // Vùng nhìn không tính thanh cuộn (right / bottom của phần tử fixed tính từ mép vùng này).
+    const view = () => document.scrollingElement || document.documentElement;
+    const viewW = () => Math.min(innerWidth, view().clientWidth || innerWidth);
+    const viewH = () => Math.min(innerHeight, view().clientHeight || innerHeight);
     const placeFab = () => {
       fab.style.right = `${fabPos.right}px`;
       fab.style.bottom = `${fabPos.bottom}px`;
@@ -189,7 +193,7 @@ export default defineContentScript({
         drag.moved = true;
         fab.classList.add("vl-dragging");
       }
-      fabPos = { right: clamp(drag.right - dx, 4, innerWidth - FAB - 4), bottom: clamp(drag.bottom - dy, 4, innerHeight - FAB - 4) };
+      fabPos = { right: clamp(drag.right - dx, 4, viewW() - FAB - 4), bottom: clamp(drag.bottom - dy, 4, viewH() - FAB - 4) };
       placeFab();
     });
     const endDrag = (commit: boolean) => {
@@ -199,8 +203,11 @@ export default defineContentScript({
       fab.classList.remove("vl-dragging");
       if (!commit) return;
       if (moved) {
-        // Lưu vị trí (đọc cài đặt mới nhất rồi ghi, giống updateSettings của giao diện).
-        chrome.storage.local.get("settings").then(({ settings: cur = {} }) => chrome.storage.local.set({ settings: { ...(cur as Settings), fabPos: { ...fabPos } } }));
+        // Neo vào mép (nếu bật) rồi lưu vị trí (đọc cài đặt mới nhất rồi ghi, giống updateSettings của giao diện).
+        const pos = droppedFab(settings, fabPos, viewW());
+        fabPos = { right: pos.right, bottom: pos.bottom };
+        placeFab();
+        chrome.storage.local.get("settings").then(({ settings: cur = {} }) => chrome.storage.local.set({ settings: { ...(cur as Settings), fabPos: pos } }));
       } else handoff({ type: "panel" });
     };
     fab.addEventListener("pointerup", () => endDrag(true));

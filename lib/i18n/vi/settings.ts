@@ -47,6 +47,8 @@ export default {
   "settings.showButton": "Hiện nút \"+ Lưu từ\" khi bôi đen",
   "settings.showFab": "Hiện nút nổi trên mọi trang",
   "settings.showFabHint": "Kéo thả để đổi vị trí; bấm vào để thêm và tra nhanh.",
+  "settings.fabSnap": "Tự neo nút nổi vào mép trái / phải",
+  "settings.fabSnapHint": "Kéo thả xong, nút tự dạt về mép gần nhất và giữ nguyên độ cao.",
   "settings.resetFab": "Đưa nút nổi về góc phải dưới",
   "settings.resetFabDone": "Đã đưa nút nổi về góc phải dưới. Tải lại (F5) các trang đang mở để thấy thay đổi.",
 

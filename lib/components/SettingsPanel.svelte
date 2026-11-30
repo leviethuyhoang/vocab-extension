@@ -497,6 +497,9 @@
     {@render toggleRow("showButton", $t("settings.showButton"), variant === "page" ? $t("settings.showButtonHint") : "")}
     {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), variant === "page" ? $t("settings.lookupAutoHint") : "", false)}
     {@render toggleRow("showFab", $t("settings.showFab"), variant === "page" ? $t("settings.showFabHint") : "")}
+    {#if on("showFab")}
+      {@render toggleRow("fabSnap", $t("settings.fabSnap"), variant === "page" ? $t("settings.fabSnapHint") : "")}
+    {/if}
     {#if variant === "page"}
       <Button
         variant="outline"

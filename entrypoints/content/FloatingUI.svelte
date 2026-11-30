@@ -38,6 +38,7 @@
   import * as Tooltip from "@/lib/components/ui/tooltip";
   import { fitsAutoLookup, pillPosition, readSelection, type Selected } from "@/lib/content/selection";
   import { openPage, send } from "@/lib/messages";
+  import { get } from "svelte/store";
   import { settings, updateSettings, words } from "@/lib/stores";
   import { srsIsDue } from "@/lib/srs";
   import { bringToFront } from "@/lib/content/top-layer";
@@ -46,6 +47,7 @@
   import { searchWords } from "@/lib/search";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
+  import { droppedFab, FAB, placeFab } from "@/lib/content/fab";
 
   let {
     host,
@@ -53,7 +55,6 @@
     initial = null,
   }: { host: HTMLElement; registerToast: (fn: (text: string, ok: boolean) => void) => void; initial?: InitialAction | null } = $props();
 
-  const FAB = 44;
   const PANEL_W = 360; // gần bằng popup (380px)
   const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
@@ -70,7 +71,9 @@
   });
 
   const showButton = $derived($settings.showButton !== false);
-  const showFab = $derived($settings.showFab !== false);
+  // Chờ đọc xong cài đặt mới vẽ nút: tránh nút hiện tạm ở góc mặc định rồi nhảy về vị trí đã lưu.
+  const settingsLoaded = settings.loaded;
+  const showFab = $derived($settingsLoaded && $settings.showFab !== false);
 
   // ---------- Thông báo ----------
   let toast = $state<{ text: string; ok: boolean } | null>(null);
@@ -137,10 +140,18 @@
   }
 
   // ---------- 2. Nút nổi + bảng mini ----------
+  // Vùng nhìn không tính thanh cuộn (right / bottom của phần tử fixed cũng tính từ mép vùng này).
+  // scrollingElement đúng cả trang có lẫn không có <!doctype> (documentElement thì sai chiều cao ở trang cũ).
+  const viewportSize = () => {
+    const el = document.scrollingElement || document.documentElement;
+    return { w: Math.min(window.innerWidth, el.clientWidth || window.innerWidth), h: Math.min(window.innerHeight, el.clientHeight || window.innerHeight) };
+  };
+  let viewport = $state(viewportSize());
   let fabPos = $state({ right: 20, bottom: 20 });
   $effect(() => {
-    const p = $settings.fabPos || { right: 20, bottom: 20 };
-    fabPos = { right: clamp(p.right, 4, window.innerWidth - FAB - 4), bottom: clamp(p.bottom, 4, window.innerHeight - FAB - 4) };
+    // Giữ nút trong cửa sổ khi đổi kích thước; neo vào mép trái / phải nếu đang bật.
+    const { right, bottom } = placeFab($settings, viewport.w, viewport.h);
+    fabPos = { right, bottom };
   });
 
   let fabEl = $state<HTMLButtonElement | null>(null);
@@ -163,8 +174,8 @@
       open = false;
     }
     fabPos = {
-      right: clamp(drag.right - dx, 4, window.innerWidth - FAB - 4),
-      bottom: clamp(drag.bottom - dy, 4, window.innerHeight - FAB - 4),
+      right: clamp(drag.right - dx, 4, viewport.w - FAB - 4),
+      bottom: clamp(drag.bottom - dy, 4, viewport.h - FAB - 4),
     };
   }
   function pointerUp() {
@@ -172,27 +183,33 @@
     const moved = drag.moved;
     drag = null;
     dragging = false;
-    if (moved) updateSettings({ fabPos: { ...fabPos } });
+    if (moved) {
+      const pos = droppedFab($settings, fabPos, viewport.w);
+      fabPos = { right: pos.right, bottom: pos.bottom };
+      updateSettings({ fabPos: pos });
+    }
     else open ? (open = false) : openPanel();
   }
 
   let open = $state(false);
-  let panelStyle = $state("");
   let query = $state("");
   let prefill: Selected | null = null; // chữ đang bôi đen lúc mở bảng, để gắn kèm câu ngữ cảnh
   let form = $state<ReturnType<typeof AddWordForm> | null>(null);
 
-  function placePanel() {
-    if (!fabEl) return;
-    const r = fabEl.getBoundingClientRect();
-    const w = Math.min(PANEL_W, window.innerWidth - 16); // co lại trên cửa sổ hẹp
-    const left = clamp(r.right - w, 8, window.innerWidth - w - 8);
+  // Vị trí bảng tính thẳng từ vị trí nút + kích thước cửa sổ, nên luôn bám theo nút
+  // (kể cả khi cài đặt đọc xong sau khi bảng đã mở, hay khi đổi kích thước cửa sổ).
+  const panelStyle = $derived.by(() => {
+    const { w: vw, h: vh } = viewport;
+    const top = vh - fabPos.bottom - FAB;
+    const right = vw - fabPos.right;
+    const w = Math.min(PANEL_W, vw - 16); // co lại trên cửa sổ hẹp
+    // Bảng canh mép phải theo nút; nút sát trái thì bảng canh mép trái theo nút.
+    const left = clamp(right - w, 8, vw - w - 8);
     // Nút ở nửa dưới màn hình thì bảng mở lên trên, và ngược lại.
-    panelStyle =
-      r.top > window.innerHeight / 2
-        ? `width:${w}px;left:${left}px;bottom:${window.innerHeight - r.top + 8}px;height:${Math.min(520, r.top - 16)}px`
-        : `width:${w}px;left:${left}px;top:${r.bottom + 8}px;height:${Math.min(520, window.innerHeight - r.bottom - 16)}px`;
-  }
+    return top > vh / 2
+      ? `width:${w}px;left:${left}px;bottom:${vh - top + 8}px;height:${Math.min(520, top - 16)}px`
+      : `width:${w}px;left:${left}px;top:${top + FAB + 8}px;height:${Math.min(520, vh - top - FAB - 16)}px`;
+  });
 
   async function openPanel() {
     pending = null;
@@ -200,8 +217,9 @@
     bringToFront(host);
     prefill = sel;
     query = "";
-    placePanel();
     open = true;
+    // Bảng vừa nạp: chờ đọc xong cài đặt (bảng và form chỉ vẽ sau đó) rồi mới điền sẵn chữ.
+    if (!get(settingsLoaded)) await new Promise<void>((r) => { const off = settingsLoaded.subscribe((v) => v && (queueMicrotask(() => off()), r())); });
     await tick();
     form?.fill(sel?.word || ""); // có chữ bôi đen thì điền sẵn + dịch gợi ý
   }
@@ -247,7 +265,7 @@
     };
     const onScroll = () => (pending = null);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && ((pending = null), (lookup = null));
-    const onResize = () => open && placePanel();
+    const onResize = () => (viewport = viewportSize());
     document.addEventListener("mouseup", onMouseUp);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("scroll", onScroll, { passive: true, capture: true });
@@ -308,6 +326,8 @@
             type="button"
             class={cn(
               "pointer-events-auto fixed flex size-11 cursor-grab touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:bg-brand-hover active:scale-95",
+              // Trượt mượt khi neo vào mép (không áp dụng lúc đang kéo, để nút bám theo chuột).
+              !dragging && "[transition-property:right,bottom,background-color,box-shadow,transform] duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)]", // nhanh lúc đầu, chậm dần khi tới mép
               dragging && "scale-105 cursor-grabbing shadow-xl",
               open && "ring-4 ring-primary/25"
             )}

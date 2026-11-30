@@ -81,7 +81,7 @@
   cursor: grab !important;
   touch-action: none;
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  transition: background-color 0.15s, transform 0.15s, box-shadow 0.15s;
+  transition: background-color 0.15s, transform 0.15s, box-shadow 0.15s, right 0.45s cubic-bezier(0.16, 1, 0.3, 1), bottom 0.45s cubic-bezier(0.16, 1, 0.3, 1); /* nhanh lúc đầu, chậm dần khi tới mép */
 }
 .vl-fab:hover {
   background: var(--brand-hover, #1d4ed8) !important;
@@ -90,6 +90,7 @@
   transform: scale(0.95);
 }
 .vl-fab.vl-dragging {
+  transition: transform 0.15s, box-shadow 0.15s; /* đang kéo: nút bám theo chuột, không trượt */
   transform: scale(1.05);
   cursor: grabbing !important;
   box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);

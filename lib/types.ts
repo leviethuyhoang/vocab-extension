@@ -91,7 +91,9 @@ export interface Word {
 export interface Settings {
   showButton?: boolean;
   showFab?: boolean;
-  fabPos?: { right: number; bottom: number } | null;
+  fabPos?: { right: number; bottom: number; side?: "left" | "right" } | null;
+  /** Thả nút nổi thì nút tự dạt về mép trái / phải gần nhất (mặc định bật). */
+  fabSnap?: boolean;
   autoTranslate?: boolean;
   speechRate?: number;
   accent?: Accent;

@@ -4,8 +4,10 @@
 import type { Settings } from "@/lib/types";
 
 export const FAB = 44;
-/** Khoảng cách từ mép màn hình khi nút được neo. */
+/** Khoảng cách mặc định / tối đa từ mép màn hình khi nút được neo (người dùng chỉnh trong Cài đặt). */
 export const FAB_EDGE = 16;
+export const FAB_EDGE_MAX = 80;
+const edgeOf = (s: Settings) => Math.min(Math.max(Number(s.fabEdge ?? FAB_EDGE) || 0, 0), FAB_EDGE_MAX);
 export type FabPos = { right: number; bottom: number; side?: "left" | "right" };
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
@@ -19,12 +21,14 @@ export function placeFab(settings: Settings, vw: number, vh: number): FabPos {
   const bottom = clamp(p.bottom, 4, vh - FAB - 4);
   if (settings.fabSnap === false) return { right: clamp(p.right, 4, vw - FAB - 4), bottom };
   const side = p.side ?? nearestSide(p.right, vw);
-  return { right: side === "left" ? Math.max(4, vw - FAB - FAB_EDGE) : FAB_EDGE, bottom, side };
+  const edge = edgeOf(settings);
+  return { right: side === "left" ? Math.max(0, vw - FAB - edge) : edge, bottom, side };
 }
 
 /** Vị trí cần lưu khi thả nút sau khi kéo. */
 export function droppedFab(settings: Settings, pos: { right: number; bottom: number }, vw: number): FabPos {
   if (settings.fabSnap === false) return { right: pos.right, bottom: pos.bottom };
   const side = nearestSide(pos.right, vw);
-  return { right: side === "left" ? vw - FAB - FAB_EDGE : FAB_EDGE, bottom: pos.bottom, side };
+  const edge = edgeOf(settings);
+  return { right: side === "left" ? vw - FAB - edge : edge, bottom: pos.bottom, side };
 }

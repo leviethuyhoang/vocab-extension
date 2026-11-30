@@ -51,6 +51,7 @@ export default {
   "settings.showFabHint": "Drag to move it; click to add and look up words quickly.",
   "settings.fabSnap": "Snap floating button to the left or right edge",
   "settings.fabSnapHint": "After you drag it, it slides to the nearest side and stays at that height.",
+  "settings.fabEdge": "Edge gap",
   "settings.resetFab": "Move floating button back to the bottom-right",
   "settings.resetFabDone": "Moved the floating button to the bottom-right. Reload (F5) open pages to see it.",
 

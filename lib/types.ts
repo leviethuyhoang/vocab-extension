@@ -94,6 +94,8 @@ export interface Settings {
   fabPos?: { right: number; bottom: number; side?: "left" | "right" } | null;
   /** Thả nút nổi thì nút tự dạt về mép trái / phải gần nhất (mặc định bật). */
   fabSnap?: boolean;
+  /** Khoảng cách (px) từ nút nổi tới mép màn hình khi neo (mặc định 16). */
+  fabEdge?: number;
   autoTranslate?: boolean;
   speechRate?: number;
   accent?: Accent;

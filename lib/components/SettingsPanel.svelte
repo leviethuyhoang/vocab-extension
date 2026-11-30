@@ -13,6 +13,7 @@
   import { Button } from "@/lib/components/ui/button";
   import { Label } from "@/lib/components/ui/label";
   import { Slider } from "@/lib/components/ui/slider";
+  import { FAB_EDGE, FAB_EDGE_MAX } from "@/lib/content/fab";
   import { Switch } from "@/lib/components/ui/switch";
   import ChoiceSelect from "./ChoiceSelect.svelte";
   import GoogleCloudPanel from "./GoogleCloudPanel.svelte";
@@ -125,6 +126,10 @@
   let rate = $state(1);
   $effect(() => {
     rate = s.speechRate ?? 1;
+  });
+  let fabEdge = $state(FAB_EDGE);
+  $effect(() => {
+    fabEdge = s.fabEdge ?? FAB_EDGE;
   });
 
   // defaultOn: công tắc chưa từng bật/tắt thì coi là bật (đa số) hay tắt (vd. lookupAuto).
@@ -499,6 +504,21 @@
     {@render toggleRow("showFab", $t("settings.showFab"), variant === "page" ? $t("settings.showFabHint") : "")}
     {#if on("showFab")}
       {@render toggleRow("fabSnap", $t("settings.fabSnap"), variant === "page" ? $t("settings.fabSnapHint") : "")}
+      {#if on("fabSnap")}
+        <div class={cn(rowClass, variant === "page" && "mb-3")}>
+          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabEdge")}</span>
+          <Slider
+            type="single"
+            bind:value={fabEdge}
+            min={0}
+            max={FAB_EDGE_MAX}
+            step={4}
+            class="flex-1"
+            onValueCommit={(v: number) => updateSettings({ fabEdge: Number(v) })}
+          />
+          <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{fabEdge}px</span>
+        </div>
+      {/if}
     {/if}
     {#if variant === "page"}
       <Button

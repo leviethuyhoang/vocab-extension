@@ -3,6 +3,8 @@
   // Mọi cài đặt nằm trong chrome.storage.local "settings"; đổi ở đâu thì popup, sổ, ôn tập và
   // bảng nổi trên trang đều tự cập nhật.
   import Database from "@lucide/svelte/icons/database";
+  import Info from "@lucide/svelte/icons/info";
+  import ColorPicker from "./ColorPicker.svelte";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Mic from "@lucide/svelte/icons/mic";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
@@ -40,6 +42,19 @@
   const s = $derived($settings);
   const isCustom = $derived(s.accentColor === "custom" && HEX_COLOR.test(s.customAccent || ""));
   const petColor = $derived(petColorOf(s));
+  // Nhãn ngắn cho popup (nhãn đầy đủ + giải thích nằm trong tooltip của icon ⓘ).
+  const SHORT: Partial<Record<keyof Settings, MessageKey>> = {
+    dictateOn: "settings.dictateOnShort",
+    pronounceOn: "settings.pronounceOnShort",
+    autoTranslate: "settings.autoTranslateShort",
+    autoImage: "settings.autoImageShort",
+    showButton: "settings.showButtonShort",
+    lookupAuto: "settings.lookupAutoShort",
+    showFab: "settings.showFabShort",
+    fabSnap: "settings.fabSnapShort",
+  };
+  // Hai tab: "Chung" và "Thú cưng" (nút nổi trên trang web: hình, cỡ, màu, neo mép).
+  let tab = $state<"general" | "pet">("general");
   const chosenAccent = $derived(isCustom ? "custom" : s.accentColor && s.accentColor in THEME_ACCENTS ? s.accentColor : "blue");
 
   // Ô chọn ngôn ngữ: "Tự động (English)" cho biết trình duyệt đang được hiểu là ngôn ngữ nào.
@@ -164,13 +179,6 @@
     );
   }
 
-  // Ô chọn màu tuỳ ý: kéo trong bảng màu thì xem trước ngay, đóng bảng màu mới lưu.
-  // Trong popup không dùng được (popup tự đóng khi bảng chọn màu của hệ điều hành mở ra),
-  // nên chấm cầu vồng mở hộp Cài đặt của sổ đầy đủ.
-  function previewColor(e: Event) {
-    const color = (e.currentTarget as HTMLInputElement).value;
-    applyTheme(document.documentElement, { ...s, accentColor: "custom", customAccent: color });
-  }
 
   // Dung lượng đang dùng (extension có quyền unlimitedStorage nên không bị giới hạn 10 MB).
   let storage = $state<{ used: string; per: number; images: number; imageSize: string } | null>(null);
@@ -279,6 +287,22 @@
   {/if}
 {/snippet}
 
+<div class={cn("flex gap-1 rounded-lg bg-muted p-1", variant === "page" ? "mt-4 mb-1" : "mb-1")} role="tablist">
+  {#each [["general", $t("settings.tabGeneral")], ["pet", $t("settings.tabPet")]] as [key, name] (key)}
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === key}
+      class={cn(
+        "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+        tab === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+      )}
+      onclick={() => (tab = key as "general" | "pet")}
+    >{name}</button>
+  {/each}
+</div>
+
+{#if tab === "general"}
 <div class="flex flex-col divide-y">
   <!-- Giao diện (+ Ngôn ngữ trong popup) -->
   <section class={sectionClass}>
@@ -313,33 +337,15 @@
             onclick={() => updateSettings({ accentColor: key })}
           ></button>
         {/each}
-        <!-- Chấm cầu vồng: tự chọn màu bất kỳ -->
-        <label
-          class={cn(
-            "relative size-5 cursor-pointer rounded-full transition-transform hover:scale-115 active:scale-95 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring",
-            isCustom && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-          )}
-          style="background: radial-gradient(circle, {isCustom ? s.customAccent : 'transparent'} 0 52%, transparent 54%), conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)"
-          title={variant === "popup" ? $t("settings.customColorPopup") : $t("settings.customColor")}
-        >
-          {#if variant === "page"}
-            <input
-              type="color"
-              class="absolute inset-0 size-full cursor-pointer opacity-0"
-              aria-label={$t("settings.customColorLabel")}
-              value={HEX_COLOR.test(s.customAccent || "") ? s.customAccent : "#2563eb"}
-              oninput={previewColor}
-              onchange={(e) => updateSettings({ accentColor: "custom", customAccent: (e.currentTarget as HTMLInputElement).value })}
-            />
-          {:else}
-            <button
-              type="button"
-              class="absolute inset-0 rounded-full"
-              aria-label={$t("settings.customColorPopup")}
-              onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") })}
-            ></button>
-          {/if}
-        </label>
+        <!-- Chấm cầu vồng: tự chọn màu bất kỳ (bảng chọn màu vẽ trong trang, dùng được cả trong popup) -->
+        <ColorPicker
+          value={HEX_COLOR.test(s.customAccent || "") ? s.customAccent! : THEME_ACCENTS[chosenAccent]?.accent ?? "#2563eb"}
+          selected={isCustom}
+          label={$t("settings.customColorLabel")}
+          onpreview={(color) => applyTheme(document.documentElement, { ...s, accentColor: "custom", customAccent: color })}
+          oncancel={() => applyTheme(document.documentElement, s)}
+          onchange={(color) => updateSettings({ accentColor: "custom", customAccent: color })}
+        />
       </div>
     </div>
     {#if variant === "page"}
@@ -451,11 +457,11 @@
         {/if}
       </div>
     {/if}
-    {@render toggleRow("dictateOn", $t("settings.dictateOn"), variant === "page" ? $t("settings.dictateOnHint") : "")}
+    {@render toggleRow("dictateOn", $t("settings.dictateOn"), $t("settings.dictateOnHint"))}
     {@render toggleRow(
       "pronounceOn",
       $t("settings.pronounceOn"),
-      variant === "page" ? ($googleApis.stt === "ok" ? $t("settings.pronounceOnHint") : $t("settings.pronounceNeedsGoogle")) : ""
+      $googleApis.stt === "ok" ? $t("settings.pronounceOnHint") : $t("settings.pronounceNeedsGoogle")
     )}
   </section>
 
@@ -489,9 +495,9 @@
     {@render toggleRow(
       "autoTranslate",
       $t("settings.autoTranslate", { lang: $targetLangName }),
-      variant === "page" ? `${provider === "google" ? $t("settings.autoTranslateHintGoogle") : $t("settings.autoTranslateHint")} ${$t("settings.translateToHint")}` : ""
+      `${provider === "google" ? $t("settings.autoTranslateHintGoogle") : $t("settings.autoTranslateHint")} ${$t("settings.translateToHint")}`
     )}
-    {@render toggleRow("autoImage", $t("settings.autoImage"), variant === "page" ? $t("settings.autoImageHint") : "")}
+    {@render toggleRow("autoImage", $t("settings.autoImage"), $t("settings.autoImageHint"))}
   </section>
 
   <!-- Google Cloud: API key + kiểm tra + mức dùng (chỉ hiện khi đang dùng dịch hoặc giọng đọc của Google) -->
@@ -504,88 +510,11 @@
 
   <section class={sectionClass}>
     {@render section($t("settings.sectionOnPage"))}
-    {@render toggleRow("showButton", $t("settings.showButton"), variant === "page" ? $t("settings.showButtonHint") : "")}
-    {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), variant === "page" ? $t("settings.lookupAutoHint") : "", false)}
-    {@render toggleRow("showFab", $t("settings.showFab"), variant === "page" ? $t("settings.showFabHint") : "")}
+    {@render toggleRow("showButton", $t("settings.showButton"), $t("settings.showButtonHint"))}
+    {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), $t("settings.lookupAutoHint"), false)}
+    {@render toggleRow("showFab", $t("settings.showFab"), $t("settings.showFabHint"))}
     {#if on("showFab")}
-      <div class={cn(rowClass, variant === "page" && "mb-1")}>
-        <Label class={labelClass} for="set-fab-icon-{variant}">{$t("settings.fabIcon")}</Label>
-        <div class="min-w-0 flex-1"><ChoiceSelect
-          id="set-fab-icon-{variant}"
-          full
-          value={fabIconOf(s)}
-          options={[
-            { value: "cat", label: $t("settings.fabIconCat") },
-            { value: "dog", label: $t("settings.fabIconDog") },
-            { value: "book", label: $t("settings.fabIconBook") },
-          ]}
-          onchange={(v) => updateSettings({ fabIcon: v as FabIcon })}
-        /></div>
-      </div>
-      {#if fabIconOf(s) !== "book"}
-        <div class={cn(rowClass, variant === "page" && "mb-1")}>
-          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetSize")}</span>
-          <Slider
-            type="single"
-            bind:value={petSize}
-            min={PET_SIZE_MIN}
-            max={PET_SIZE_MAX}
-            step={10}
-            class="flex-1"
-            onValueCommit={(v: number) => updateSettings({ fabPetSize: Number(v) })}
-          />
-          <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{petSize}%</span>
-        </div>
-        <div class={cn(rowClass, variant === "page" && "mb-1")}>
-          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetColor")}</span>
-          <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={$t("settings.fabPetColor")}>
-            {#each [...Object.entries(PET_COLORS), ["accent", "var(--brand)"]] as [key, color] (key)}
-              {@const name = $t(`petColor.${key}` as MessageKey)}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={petColor === key}
-                aria-label={name}
-                title={name}
-                class={cn(
-                  "size-5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform hover:scale-115 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3",
-                  petColor === key && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                )}
-                style={key === "black" ? `background: linear-gradient(135deg, ${color} 0 50%, #fff 50%)` : `background: ${color}`}
-                onclick={() => updateSettings({ fabPetColor: key })}
-              ></button>
-            {/each}
-            <!-- Chấm cầu vồng: tự chọn màu lông bất kỳ (popup không mở được bảng màu → mở hộp Cài đặt của sổ) -->
-            <label
-              class={cn(
-                "relative size-5 cursor-pointer rounded-full transition-transform hover:scale-115 active:scale-95 has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring",
-                petColor === "custom" && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-              )}
-              style="background: radial-gradient(circle, {petColor === 'custom' ? s.fabPetCustom : 'transparent'} 0 52%, transparent 54%), conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)"
-              title={variant === "popup" ? $t("settings.customColorPopup") : $t("settings.customColor")}
-            >
-              {#if variant === "page"}
-                <input
-                  type="color"
-                  class="absolute inset-0 size-full cursor-pointer opacity-0"
-                  aria-label={$t("settings.fabPetColorLabel")}
-                  value={petColor === "custom" ? s.fabPetCustom : "#f0994b"}
-                  onchange={(e) => updateSettings({ fabPetColor: "custom", fabPetCustom: (e.currentTarget as HTMLInputElement).value })}
-                />
-              {:else}
-                <button
-                  type="button"
-                  class="absolute inset-0 rounded-full"
-                  aria-label={$t("settings.customColorPopup")}
-                  onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") })}
-                ></button>
-              {/if}
-            </label>
-          </div>
-        </div>
-      {/if}
-      {#if variant === "page"}<p class="mb-3 text-xs text-muted-foreground">{$t("settings.fabIconHint")}</p>{/if}
-      {@render toggleRow("fabSnap", $t("settings.fabSnap"), variant === "page" ? $t("settings.fabSnapHint") : "")}
+      {@render toggleRow("fabSnap", $t("settings.fabSnap"), $t("settings.fabSnapHint"))}
       {#if on("fabSnap")}
         <div class={cn(rowClass, variant === "page" && "mb-3")}>
           <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabEdge")}</span>
@@ -652,14 +581,97 @@
     </section>
   {/if}
 </div>
-
+{:else}
+<!-- Thú cưng: tách riêng (sau này thuộc gói trả phí). Chỉ những gì của thú cưng; bật / tắt và vị trí nút nổi ở tab Chung. -->
+<div class="flex flex-col divide-y">
+  <section class={sectionClass}>
+    {@render section($t("settings.sectionPet"))}
+    {#if !on("showFab")}
+      <p class="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">{$t("settings.petNeedsFab")}
+        <button type="button" class="font-medium text-brand-text hover:underline" onclick={() => updateSettings({ showFab: true })}>{$t("settings.petTurnOnFab")}</button>
+      </p>
+    {/if}
+      <div class={cn(rowClass, variant === "page" && "mb-1")}>
+        <Label class={labelClass} for="set-fab-icon-{variant}">{$t("settings.fabIcon")}</Label>
+        <div class="min-w-0 flex-1"><ChoiceSelect
+          id="set-fab-icon-{variant}"
+          full
+          value={fabIconOf(s)}
+          options={[
+            { value: "book", label: $t("settings.fabIconBook") },
+            { value: "cat", label: $t("settings.fabIconCat") },
+            { value: "dog", label: $t("settings.fabIconDog") },
+          ]}
+          onchange={(v) => updateSettings({ fabIcon: v as FabIcon })}
+        /></div>
+      </div>
+      {#if fabIconOf(s) !== "book"}
+        <div class={cn(rowClass, variant === "page" && "mb-1")}>
+          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetSize")}</span>
+          <Slider
+            type="single"
+            bind:value={petSize}
+            min={PET_SIZE_MIN}
+            max={PET_SIZE_MAX}
+            step={10}
+            class="flex-1"
+            onValueCommit={(v: number) => updateSettings({ fabPetSize: Number(v) })}
+          />
+          <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{petSize}%</span>
+        </div>
+        <div class={cn(rowClass, variant === "page" && "mb-1")}>
+          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetColor")}</span>
+          <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={$t("settings.fabPetColor")}>
+            {#each [...Object.entries(PET_COLORS), ["accent", "var(--brand)"]] as [key, color] (key)}
+              {@const name = $t(`petColor.${key}` as MessageKey)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={petColor === key}
+                aria-label={name}
+                title={name}
+                class={cn(
+                  "size-5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform hover:scale-115 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3",
+                  petColor === key && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+                )}
+                style={key === "black" ? `background: linear-gradient(135deg, ${color} 0 50%, #fff 50%)` : `background: ${color}`}
+                onclick={() => updateSettings({ fabPetColor: key })}
+              ></button>
+            {/each}
+            <!-- Chấm cầu vồng: tự chọn màu lông bất kỳ -->
+            <ColorPicker
+              value={petColor === "custom" ? s.fabPetCustom! : "#f0994b"}
+              selected={petColor === "custom"}
+              label={$t("settings.fabPetColorLabel")}
+              onchange={(color) => updateSettings({ fabPetColor: "custom", fabPetCustom: color })}
+            />
+          </div>
+        </div>
+      {/if}
+    {#if variant === "page"}<p class="text-xs text-muted-foreground">{$t("settings.fabIconHint")}</p>{/if}
+  </section>
+</div>
+{/if}
 
 {#snippet toggleRow(key: keyof Settings, label: string, hint = "", defaultOn = true)}
-  <label class={cn("flex cursor-pointer items-start gap-3", variant === "page" && "mb-3")}>
-    <Switch checked={on(key, defaultOn)} onCheckedChange={toggle(key)} class="mt-0.5" />
-    <span class="text-sm leading-snug">
-      {label}
-      {#if hint}<small class="block text-xs text-muted-foreground">{hint}</small>{/if}
-    </span>
-  </label>
+  <!-- Trang sổ: nhãn đầy đủ + dòng giải thích. Popup (hẹp): nhãn ngắn + icon ⓘ, rê chuột / focus thì tooltip
+       (TooltipHost, thuộc tính data-tip) hiện nhãn đầy đủ và giải thích. -->
+  {@const short = variant === "popup" ? SHORT[key] : undefined}
+  <div class={cn("flex items-start gap-1.5", variant === "page" && "mb-3")}>
+    <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
+      <Switch checked={on(key, defaultOn)} onCheckedChange={toggle(key)} class="mt-0.5" />
+      <span class="text-sm leading-snug">
+        {short ? $t(short) : label}
+        {#if hint && variant === "page"}<small class="block text-xs text-muted-foreground">{hint}</small>{/if}
+      </span>
+    </label>
+    {#if variant === "popup" && (short || hint)}
+      <button
+        type="button"
+        class="mt-0.5 shrink-0 cursor-help rounded-full p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        aria-label={`${$t("settings.moreInfo")}: ${label}${hint ? ". " + hint : ""}`}
+        data-tip={`${label}${hint ? " — " + hint : ""}`}
+      ><Info class="size-3.5" /></button>
+    {/if}
+  </div>
 {/snippet}

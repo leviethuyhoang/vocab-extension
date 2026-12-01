@@ -83,8 +83,13 @@
 }
 /* Kiểu hiển thị 3D (PetView 3D, lib/pet3d/fab-view.ts): canvas cùng khung 48×56 với SVG, thay SVG tại chỗ. */
 .vs-pet-3d {
-  width: 48px;
-  height: 56px;
+  /* Lề vẽ thêm mỗi phía (= FAB_PAD trong lib/pet3d/frame.ts) để đung đưa khi kéo không bị cắt; margin âm nên
+     chỗ chiếm trong nút và gốc phóng to vẫn y như SVG 48×56. Không bắt chuột (vùng bấm vẫn là nút). */
+  --pet3d-pad: 24px;
+  width: calc(48px + 2 * var(--pet3d-pad));
+  height: calc(56px + 2 * var(--pet3d-pad));
+  margin: calc(-1 * var(--pet3d-pad)) calc(-2px - var(--pet3d-pad)) calc(-4px - var(--pet3d-pad));
+  transform-origin: 50% calc(100% - 4px - var(--pet3d-pad));
   pointer-events: none;
 }
 .vs-fab:not([data-render="3d"]) .vs-pet-3d,
@@ -214,16 +219,19 @@
 /* Đứng: nửa trên nhấc lên, lộ hai chân. */
 .vs-pet[data-pose="stand"] .vs-pet-upper,
 .vs-pet[data-pose="alert"] .vs-pet-upper,
+.vs-pet[data-talking] .vs-pet-upper,
 .vs-fab[data-dragging] .vs-pet-upper {
   transform: translateY(-7px);
 }
 .vs-pet[data-pose="stand"] .vs-pet-legs,
 .vs-pet[data-pose="alert"] .vs-pet-legs,
+.vs-pet[data-talking] .vs-pet-legs,
 .vs-fab[data-dragging] .vs-pet-legs {
   opacity: 1;
 }
 .vs-pet[data-pose="stand"] .vs-pet-shadow,
-.vs-pet[data-pose="alert"] .vs-pet-shadow {
+.vs-pet[data-pose="alert"] .vs-pet-shadow,
+.vs-pet[data-talking] .vs-pet-shadow {
   transform: scaleX(0.8);
 }
 
@@ -268,19 +276,16 @@
   animation: vs-pet-hop 0.6s ease-in-out infinite;
 }
 
-/* Cười híp mắt khi vẫy, khi bảng đang mở và khi bị kéo. */
+/* Cười híp mắt khi vẫy và khi bảng đang mở (bị kéo thì mắt tròn xoe, xem phần "Bị kéo"). */
 .vs-pet[data-pose="wave"] .vs-pet-eyes,
-.vs-fab[aria-expanded="true"] .vs-pet-eyes,
-.vs-fab[data-dragging] .vs-pet-eyes {
+.vs-fab[aria-expanded="true"]:not([data-dragging]) .vs-pet-eyes {
   opacity: 0;
 }
 .vs-pet[data-pose="wave"] .vs-pet-tongue,
 .vs-pet[data-pose="alert"] .vs-pet-tongue,
-.vs-fab[aria-expanded="true"] .vs-pet-tongue,
-.vs-fab[data-dragging] .vs-pet-tongue,
+.vs-fab[aria-expanded="true"]:not([data-dragging]) .vs-pet-tongue,
 .vs-pet[data-pose="wave"] .vs-pet-happy,
-.vs-fab[aria-expanded="true"] .vs-pet-happy,
-.vs-fab[data-dragging] .vs-pet-happy {
+.vs-fab[aria-expanded="true"]:not([data-dragging]) .vs-pet-happy {
   opacity: 1;
 }
 .vs-fab[aria-expanded="true"] .vs-pet-closed,
@@ -290,21 +295,69 @@
   opacity: 0 !important;
 }
 
-/* Bị kéo: lủng lẳng lắc lư, hai tay giơ lên. */
+/* Bị kéo (tư thế "xách gáy"): thân duỗi dài treo dưới đỉnh đầu, hai tay giơ lên khua, hai chân đạp loạn xạ,
+   mắt mở tròn xoe (không chớp, không cười), bóng dưới đất mờ đi. */
 /* Đung đưa như con lắc treo ở đỉnh đầu (đúng điểm nắm khi kéo): góc --pet-tilt do swingPet() tính
    (lò xo theo tốc độ kéo: trễ hơn chuột, dừng thì văng ngược rồi tắt dần). */
 .vs-pet-swing {
   transform-origin: 24px 10px; /* = PET_GRAB_Y trong lib/content/fab.ts (đỉnh đầu khi bị kéo) */
   rotate: var(--pet-tilt, 0deg); /* swingPet() tính góc theo từng khung hình (mô phỏng lò xo), không cần transition */
 }
+.vs-fab[data-dragging] .vs-pet-breath {
+  transform-origin: 24px 17px; /* đỉnh đầu (trước khi nhấc): duỗi xuống dưới, điểm nắm đứng yên */
+  animation: none;
+  transform: scale(0.94, 1.07);
+}
+.vs-fab[data-dragging] .vs-pet .vs-pet-eyes {
+  opacity: 1;
+  animation: none;
+  transform: scale(1.18);
+}
+/* Mạnh hơn luật của tư thế đang có (vd. đang vẫy tay thì cười híp mắt) */
+.vs-fab[data-dragging] .vs-pet .vs-pet-happy,
+.vs-fab[data-dragging] .vs-pet .vs-pet-tongue {
+  opacity: 0;
+}
 .vs-fab[data-dragging] .vs-pet-arm-l {
-  transform: rotate(140deg);
+  animation: vs-pet-flail-l 0.32s ease-in-out infinite alternate;
 }
 .vs-fab[data-dragging] .vs-pet-arm-r {
-  transform: rotate(-140deg);
+  animation: vs-pet-flail-r 0.32s ease-in-out infinite alternate;
 }
+.vs-pet-leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+.vs-fab[data-dragging] .vs-pet-leg-l {
+  animation: vs-pet-kick 0.26s ease-in-out infinite alternate;
+}
+.vs-fab[data-dragging] .vs-pet-leg-r {
+  animation: vs-pet-kick 0.26s ease-in-out infinite alternate-reverse;
+}
+/* Bóng nằm yên trên mặt đất (ngoài nhóm đung đưa) nhưng dời theo chân: chân cách đỉnh đầu (điểm nắm, y = 10)
+   42,6 đơn vị nên lệch ngang sin(góc) × 42,6; thân càng nghiêng bóng càng dãn. Không transition để bám kịp. */
 .vs-fab[data-dragging] .vs-pet-shadow {
-  transform: scaleX(0.6);
+  --lean: sin(var(--pet-tilt, 0deg));
+  transition: opacity 0.35s;
+  /* Hạ xuống 6 đơn vị: đang bị nhấc lên, chân (có duỗi / đạp) không chạm hay vượt qua bóng */
+  transform: translate(calc(var(--lean) * -42.6px), 6px) scaleX(calc(0.5 + 0.45 * var(--lean) * var(--lean)));
+  opacity: 0.35;
+}
+@keyframes vs-pet-flail-l {
+  from { transform: rotate(120deg); }
+  to { transform: rotate(160deg); }
+}
+@keyframes vs-pet-flail-r {
+  from { transform: rotate(-160deg); }
+  to { transform: rotate(-120deg); }
+}
+@keyframes vs-pet-kick {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(16deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-fab[data-dragging] .vs-pet-arm-l { transform: rotate(140deg); }
+  .vs-fab[data-dragging] .vs-pet-arm-r { transform: rotate(-140deg); }
 }
 
 @keyframes vs-pet-breathe {
@@ -494,7 +547,7 @@
   to { opacity: 1; scale: 1; }
 }
 
-/* ---------- Đang nói (pet.say): nhắm mắt cười, gật gù, giơ tay cao khua qua lại ---------- */
+/* ---------- Đang nói (pet.say): đứng dậy (cùng luật với tư thế đứng ở trên), vẫy tay, nhắm mắt cười, gật gù ---------- */
 .vs-pet[data-talking] .vs-pet-eyes,
 .vs-pet[data-talking] .vs-pet-closed {
   opacity: 0;
@@ -506,22 +559,42 @@
 .vs-pet[data-talking] .vs-pet-head {
   animation: vs-pet-nod 0.7s ease-in-out infinite;
 }
-/* Giơ tay phải lên cao, khua qua lại (khi ngồi / đứng; vẫy tay, báo thì tay đã giơ sẵn) */
-.vs-pet[data-talking]:is([data-pose="sit"], [data-pose="stand"]) .vs-pet-arm-r {
-  animation: vs-pet-gesture 0.45s ease-in-out infinite alternate;
+/* Vẫy tay phải (như tư thế vẫy tay; khi báo thì tay đã giơ sẵn) */
+.vs-pet[data-talking]:not([data-pose="alert"]) .vs-pet-arm-r {
+  animation: vs-pet-wave 0.45s ease-in-out infinite alternate;
 }
 @keyframes vs-pet-nod {
   0%, 100% { rotate: 0deg; }
   30% { rotate: -3deg; }
   70% { rotate: 3deg; }
 }
-@keyframes vs-pet-gesture {
-  from { rotate: -105deg; }
-  to { rotate: -150deg; }
-}
 @media (prefers-reduced-motion: reduce) {
   .vs-pet[data-talking] .vs-pet-arm-r {
     animation: none !important;
     rotate: -120deg;
   }
+}
+
+/* ---------- Tiếp đất sau khi thả (PetView.land, [data-landing] trong LAND_MS = 650 ms) ----------
+   Nhún bẹp xuống → bật vươn lên → nhún nhẹ → đứng yên, giữ chân trên mặt đất (y = 52,6). Nhóm .vs-pet-swing xoay
+   quanh đỉnh đầu (24, 10), nên mỗi lần co giãn theo chiều dọc phải dời xuống / lên bù lại: 42,6 × (1 - tỉ lệ). */
+.vs-pet[data-landing] .vs-pet-swing {
+  animation: vs-pet-land 0.65s cubic-bezier(0.3, 0, 0.4, 1);
+}
+.vs-pet[data-landing] .vs-pet-shadow {
+  animation: vs-pet-land-shadow 0.65s ease-out;
+}
+@keyframes vs-pet-land {
+  0% { translate: 0 -5px; scale: 0.96 1.05; }
+  22% { translate: 0 7.7px; scale: 1.16 0.82; }
+  48% { translate: 0 -4.6px; scale: 0.95 1.06; }
+  70% { translate: 0 2.1px; scale: 1.05 0.95; }
+  86% { translate: 0 -0.4px; scale: 0.99 1.01; }
+  100% { translate: 0 0; scale: 1 1; }
+}
+@keyframes vs-pet-land-shadow {
+  0% { scale: 0.6 1; opacity: 0.5; }
+  22% { scale: 1.25 1; opacity: 1; }
+  48% { scale: 0.9 1; }
+  100% { scale: 1 1; }
 }

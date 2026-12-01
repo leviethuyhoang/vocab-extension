@@ -55,6 +55,8 @@ export interface Pet3D {
   setColors(colors: Pet3DColors): void;
   /** Góc đung đưa (độ, dương = chiều kim đồng hồ) quanh điểm nắm ở đỉnh đầu (nút nổi gọi khi bị kéo). */
   setTilt(deg: number): void;
+  /** Tiếp đất sau khi bị thả: nhún xuống, bật lên, đứng yên (mô hình GLB chưa có thì bỏ qua). */
+  land?(): void;
   /** Đọc lại cỡ canvas; `scale` = cỡ thú cưng (CSS scale phóng canvas, nên tăng độ phân giải theo). */
   resize(scale?: number): void;
   stats(): Pet3DStats;
@@ -130,12 +132,15 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   pivot.add(root);
   scene.add(pivot);
 
-  // Bóng dưới chân
-  const shadow = new Mesh(new CircleGeometry(1.15, 32), flat(0x000000, 0.18));
+  // Bóng dưới chân: nằm yên trên mặt đất (ngoài pivot, không đung đưa theo con vật); mỗi khung hình dời tới ngay
+  // dưới chân, dãn ra khi thân nghiêng, nhỏ lại / mờ đi khi bị nhấc khỏi mặt đất (xem placeShadow).
+  const SHADOW_OPACITY = 0.18;
+  const shadowMat = flat(0x000000, SHADOW_OPACITY);
+  const shadow = new Mesh(new CircleGeometry(1.15, 32), shadowMat);
   disposables.push(shadow.geometry);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
-  root.add(shadow);
+  scene.add(shadow);
 
   // Thân + bụng
   breath.add(at(part(sphere(0.9), furMat), 0, 0.9, 0, 1, 1.05, 0.92));
@@ -237,6 +242,34 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   // Máy quay theo chiều cao thật của mô hình (tư thế ngồi, cả tai / sừng); điểm nắm ở đỉnh đầu
   const modelH = new Box3().setFromObject(root).max.y;
   const grabTargetY = frameCamera(camera, modelH, mode);
+  const foot = new Vector3();
+  const placeShadow = () => {
+    pivot.updateMatrixWorld(true);
+    root.localToWorld(foot.set(0, 0, 0)); // gốc root = giữa hai chân
+    // Bị nhấc lên (lift: 0 → 1): con vật treo lơ lửng nên mặt đất phải nằm dưới chân một khoảng, kể cả khi chân
+    // thả xuống thấp hơn chỗ đứng cũ, để chân không bao giờ chạm / vượt qua bóng.
+    const ground = Math.min(0, foot.y) - lift * 0.45;
+    // Đang ngồi (chân thu lại): thân tròn chạm đất che mất bóng, hạ bóng xuống thêm chút cho lộ ra dưới mông
+    shadow.position.y = ground + 0.01 - 0.14 * (1 - cur.legs) * (1 - lift);
+    const h = foot.y - ground; // độ cao chân so với mặt đất
+    const lean = Math.sin(pivot.rotation.z) ** 2; // 0 (thẳng) … 1 (nằm ngang)
+    const far = 1 / (1 + h * 0.9);
+    shadow.position.x = foot.x * 0.85 + pivot.position.x * 0.15; // thân nghiêng: bóng phủ từ chân về phía thân
+    shadow.scale.set((1 + lean * 0.7) * (0.55 + 0.45 * far) * (1 + squash * 0.9), 1 - lean * 0.25, 1);
+    shadowMat.opacity = SHADOW_OPACITY * (0.45 + 0.55 * far);
+  };
+  // Tiếp đất: squash > 0 = bẹp xuống (dãn ngang), < 0 = vươn cao; dao động tắt dần trong LAND_S giây.
+  // Bắt đầu sau một nhịp ngắn để con vật kịp rơi từ chỗ treo xuống đất (lift giảm về 0).
+  const LAND_S = 0.65;
+  let landAt = -1;
+  let squash = 0;
+  const landSquash = (now: number) => {
+    if (landAt < 0) return 0;
+    const u = (now - landAt) / 1000 / LAND_S;
+    if (u < 0) return 0;
+    if (u >= 1) return (landAt = -1), 0;
+    return Math.sin(u * Math.PI * 2.6) * (1 - u) ** 2 * 0.3;
+  };
   const grabY = modelH; // đỉnh đầu lúc ngồi
   let tilt = 0;
   let lift = 0;
@@ -284,21 +317,23 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     const dragging = dragPose;
 
     // Đích theo tư thế
-    const up = pose === "stand" || pose === "alert";
+    const up = pose === "stand" || pose === "alert" || (talking && pose !== "sleep"); // nói: đứng dậy vẫy tay
     ease("lift", up ? 0.42 : 0, dt);
-    ease("legs", up ? 1 : 0.01, dt, 14);
+    ease("legs", up || dragging ? 1 : 0.01, dt, 14);
     let aL = 0;
     let aR = 0;
     if (pose === "wave") aR = 2.5 + Math.sin(t * 12) * 0.35;
     if (pose === "alert") (aL = -2.6), (aR = 2.6);
-    if (talking && (pose === "sit" || pose === "stand")) aR = 2.2 + Math.sin(t * 9) * 0.35;
+    if (talking && pose !== "alert") aR = 2.5 + Math.sin(t * 12) * 0.35;
+    // Bị kéo ("xách gáy"): hai tay giơ cao khua so le
+    if (dragging) (aL = -2.45 + Math.sin(t * 20) * 0.35), (aR = 2.45 + Math.sin(t * 20) * 0.35);
     ease("armL", aL, dt);
     ease("armR", aR, dt, 14);
     ease("headTilt", pose === "wave" ? 0.12 : pose === "sleep" ? -0.18 : talking ? Math.sin(t * 8) * 0.06 : 0, dt);
     ease("headPitch", pose === "sleep" ? 0.35 : look ? lookAt.y * 0.3 : 0, dt, 6);
     ease("headYaw", pose === "sleep" || !look ? 0 : lookAt.x * 0.6, dt, 6);
     // Mắt: nhắm khi ngủ / vẫy / nói, còn lại chớp mắt định kỳ
-    let eyesT = pose === "sleep" || pose === "wave" || talking ? 0.12 : 1;
+    let eyesT = dragging ? 1.25 : pose === "sleep" || pose === "wave" || talking ? 0.12 : 1; // bị kéo: mắt tròn xoe
     if (eyesT === 1 && now > blinkAt) {
       eyesT = 0.1;
       if (now > blinkAt + 140) blinkAt = now + 2500 + Math.random() * 3000;
@@ -310,6 +345,8 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     upper.position.y = cur.lift;
     legs.scale.y = cur.legs;
     legs.visible = cur.legs > 0.05;
+    // Bị kéo: hai chân đạp loạn xạ (ngược pha)
+    for (const [i, l] of legs.children.entries()) l.rotation.x = dragging ? Math.sin(t * 24 + i * Math.PI) * 0.45 : 0;
     armL.rotation.z = cur.armL;
     armR.rotation.z = cur.armR;
     head.rotation.set(cur.headPitch, cur.headYaw, cur.headTilt);
@@ -327,6 +364,10 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     pivot.position.set(0, grabY + (grabTargetY - grabY - cur.lift) * lift, 0);
     root.position.y = -grabY;
     pivot.rotation.z = -tilt;
+    // Tiếp đất: bẹp / vươn quanh gốc root (giữa hai chân) nên chân vẫn chạm đất
+    squash = landSquash(now);
+    root.scale.set(1 + squash * 0.55, 1 - squash, 1 + squash * 0.55);
+    placeShadow();
 
     renderer.render(scene, camera);
     frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
@@ -357,11 +398,15 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     setTilt(deg) {
       tilt = (deg * Math.PI) / 180;
     },
+    land() {
+      landAt = performance.now() + 110;
+    },
     resize(scale = 1) {
       if (!canvas.clientWidth || !canvas.clientHeight) return; // đang ẩn
       renderer.setPixelRatio(Math.min(4, devicePixelRatio * scale));
       renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-      camera.aspect = canvas.clientWidth / canvas.clientHeight;
+      // Nút nổi: tỉ lệ cố định theo khung 48×56 (frameCamera); canvas có lề FAB_PAD nên tỉ lệ canvas khác khung
+      if (mode !== "fab") camera.aspect = canvas.clientWidth / canvas.clientHeight;
       camera.updateProjectionMatrix();
     },
     setColors(c) {

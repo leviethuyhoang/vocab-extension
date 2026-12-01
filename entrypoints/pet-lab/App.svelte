@@ -40,7 +40,6 @@
 
   const POSES: [PetPose, string][] = [
     ["sit", "Ngồi"],
-    ["stand", "Đứng"],
     ["wave", "Vẫy tay"],
     ["sleep", "Ngủ gật"],
     ["alert", "Báo / nhắc"],

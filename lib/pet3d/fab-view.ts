@@ -74,6 +74,9 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
     tilt(deg) {
       pet.setTilt(deg);
     },
+    land() {
+      pet.land?.();
+    },
     destroy() {
       ro.disconnect();
       mo.disconnect();

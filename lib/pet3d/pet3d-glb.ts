@@ -448,7 +448,8 @@ export async function createPet3DGlb(
       if (!canvas.clientWidth || !canvas.clientHeight) return; // đang ẩn
       renderer.setPixelRatio(Math.min(4, devicePixelRatio * scale));
       renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-      camera.aspect = canvas.clientWidth / canvas.clientHeight;
+      // Nút nổi: tỉ lệ cố định theo khung 48×56 (frameCamera); canvas có lề FAB_PAD nên tỉ lệ canvas khác khung
+      if (mode !== "fab") camera.aspect = canvas.clientWidth / canvas.clientHeight;
       camera.updateProjectionMatrix();
     },
     stats: () => ({ fps: Math.round(fps), frameMs: Math.round(frameMs * 100) / 100, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),

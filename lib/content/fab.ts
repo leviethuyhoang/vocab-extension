@@ -182,8 +182,8 @@ export function petSvg(kind: PetKind): string {
   <ellipse class="vs-pet-shadow" cx="24" cy="52.6" rx="11" ry="2.2"/>
   <g class="vs-pet-swing">
   <g class="vs-pet-legs">
-    <rect class="vs-pet-fur" x="17" y="43" width="5.6" height="9.5" rx="2.8"/>
-    <rect class="vs-pet-fur" x="25.4" y="43" width="5.6" height="9.5" rx="2.8"/>
+    <rect class="vs-pet-fur vs-pet-leg vs-pet-leg-l" x="17" y="43" width="5.6" height="9.5" rx="2.8"/>
+    <rect class="vs-pet-fur vs-pet-leg vs-pet-leg-r" x="25.4" y="43" width="5.6" height="9.5" rx="2.8"/>
   </g>
   <g class="vs-pet-upper">
     <g class="vs-pet-breath">
@@ -341,15 +341,20 @@ export interface PetView {
   talk(ms: number): void;
   /** Góc đung đưa (độ, dương = theo chiều kim đồng hồ) quanh điểm nắm ở đỉnh đầu. */
   tilt(deg: number): void;
+  /** Tiếp đất sau khi bị thả (nhún xuống, bật lên, đứng yên). */
+  land(): void;
   destroy(): void;
 }
 export type PetRender = "2d" | "3d";
 export const petRenderOf = (s: Settings): PetRender => (s.fabPetRender === "3d" ? "3d" : "2d");
 
 /** Lớp vẽ SVG: đặt data-pose / data-talking / --pet-tilt lên <svg> (CSS trong assets/fab.css làm phần còn lại). */
+/** Thời gian diễn tiếp đất (ms), khớp animation vs-pet-land trong assets/fab.css. */
+export const LAND_MS = 650;
 export function svgPetView(button: HTMLElement): PetView {
   const svg = () => button.querySelector<SVGElement>("svg.vs-pet");
   let talkTimer: ReturnType<typeof setTimeout> | undefined;
+  let landTimer: ReturnType<typeof setTimeout> | undefined;
   return {
     kind: "2d",
     pose(p) {
@@ -367,8 +372,19 @@ export function svgPetView(button: HTMLElement): PetView {
     tilt(deg) {
       svg()?.style.setProperty("--pet-tilt", `${deg.toFixed(2)}deg`);
     },
+    land() {
+      // CSS [data-landing] trong assets/fab.css; gỡ rồi gắn lại để thả liên tiếp vẫn chạy lại từ đầu
+      const el = svg();
+      if (!el) return;
+      clearTimeout(landTimer);
+      delete el.dataset.landing;
+      void el.getBoundingClientRect();
+      el.dataset.landing = "";
+      landTimer = setTimeout(() => delete el.dataset.landing, LAND_MS);
+    },
     destroy() {
       clearTimeout(talkTimer);
+      clearTimeout(landTimer);
       const el = svg();
       if (el) delete el.dataset.talking, el.style.setProperty("--pet-tilt", "0deg");
     },
@@ -414,7 +430,6 @@ export const SLEEP_AFTER = 2 * 60 * 1000;
 /** Tư thế tự chọn khi rảnh: [tư thế, thời gian ngắn nhất, dài nhất (ms), trọng số]. */
 const IDLE: [PetPose, number, number, number][] = [
   ["sit", 5000, 10000, 5],
-  ["stand", 2500, 4500, 2],
   ["wave", 2400, 2400, 1.5],
   ["sleep", 8000, 14000, 1.5],
 ];
@@ -509,6 +524,14 @@ export function startPet(button: HTMLElement, register = true): PetController {
   button.addEventListener("pointerenter", enter);
   button.addEventListener("pointerleave", leave);
   button.addEventListener("pointerdown", poke); // bấm / kéo thả
+  // Thả ra sau khi kéo ([data-dragging] mất đi, cả bản nhẹ lẫn bảng nổi đầy đủ): diễn tiếp đất
+  let wasDragging = button.hasAttribute("data-dragging");
+  const dragObserver = new MutationObserver(() => {
+    const d = button.hasAttribute("data-dragging");
+    if (wasDragging && !d && !reduced) view.land();
+    wasDragging = d;
+  });
+  dragObserver.observe(button, { attributes: true, attributeFilter: ["data-dragging"] });
   setView(view);
   timer = setTimeout(idle, 4000);
 
@@ -524,7 +547,7 @@ export function startPet(button: HTMLElement, register = true): PetController {
     say(text, ms) {
       bubble?.remove();
       clearTimeout(bubbleTimer);
-      // Nói: nhắm mắt cười, gật gù, giơ tay khua (CSS theo data-talking), dài theo độ dài câu; đang ngủ thì thức dậy.
+      // Nói: đứng dậy vẫy tay, nhắm mắt cười, gật gù (CSS theo data-talking), dài theo độ dài câu; đang ngủ thì thức dậy.
       poke();
       const talkMs = Math.min(ms, Math.max(600, text.length * 55));
       talkUntil = performance.now() + talkMs;
@@ -577,6 +600,7 @@ export function startPet(button: HTMLElement, register = true): PetController {
       if (view.kind === "3d") view = svgPetView(button);
       delete button.dataset.render;
       tiltSinks.delete(button);
+      dragObserver.disconnect();
       button.removeEventListener("pointerenter", enter);
       button.removeEventListener("pointerleave", leave);
       button.removeEventListener("pointerdown", poke);

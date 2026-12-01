@@ -6,6 +6,11 @@ import type { PerspectiveCamera } from "three";
 
 export type Pet3DMode = "lab" | "fab";
 export const FAB_BOX = { w: 48, h: 56, ground: 52.6, grab: 10, top: 12 } as const;
+/**
+ * Lề vẽ thêm quanh khung 48×56 (px, mỗi phía) trên nút nổi: canvas to hơn khung để lúc bị kéo đung đưa (tới ±50°
+ * quanh đỉnh đầu) thân / chân / đuôi không bị cắt ở mép canvas. CSS .vs-pet-3d dùng cùng số này (--pet3d-pad).
+ */
+export const FAB_PAD = 24;
 
 /** Đặt máy quay theo chiều cao mô hình `height` (chân ở y = 0). Trả về độ cao thế giới của điểm nắm khi bị kéo. */
 export function frameCamera(camera: PerspectiveCamera, height: number, mode: Pet3DMode) {
@@ -18,6 +23,9 @@ export function frameCamera(camera: PerspectiveCamera, height: number, mode: Pet
     camera.lookAt(0, centerY, 0);
     camera.near = height / 50;
     camera.far = height * 50;
+    // Khung 48×56 vẫn là khung chuẩn; vẽ rộng thêm FAB_PAD mỗi phía (canvas to hơn tương ứng, xem fabAspect)
+    camera.aspect = FAB_BOX.w / FAB_BOX.h;
+    camera.setViewOffset(FAB_BOX.w, FAB_BOX.h, -FAB_PAD, -FAB_PAD, FAB_BOX.w + 2 * FAB_PAD, FAB_BOX.h + 2 * FAB_PAD);
     camera.updateProjectionMatrix();
     return centerY + (0.5 - FAB_BOX.grab / FAB_BOX.h) * view;
   }

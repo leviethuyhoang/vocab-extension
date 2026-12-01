@@ -44,6 +44,8 @@ export default {
   "common.saveFailed": "Không lưu được",
 
   "tag.remove": "Gỡ tag {tag}",
+  "tag.create": "Tạo tag mới “{tag}”",
+  "tag.empty": "Chưa có tag nào — gõ tên để tạo mới",
 
   "speak.label": "Phát âm {word}",
   "speak.tooltip": "Phát âm",

@@ -567,8 +567,8 @@
     {@render stat(stats.noMeaning, $t("vocab.stats.noMeaning"), () => (f.meaning = "noMeaning"))}
   </section>
 
-  <!-- Thêm từ -->
-  <Card.Root class="py-3">
+  <!-- Thêm từ (overflow-visible: danh sách gợi ý tag của ô tag tràn ra ngoài khung) -->
+  <Card.Root class="overflow-visible py-3">
     <Card.Content class="px-4">
       <AddWordForm onresult={(text, ok) => (ok ? toast.success(text) : showError(text))} />
     </Card.Content>

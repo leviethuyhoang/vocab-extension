@@ -9,6 +9,7 @@
   import { send } from "@/lib/messages";
   import { settings, words } from "@/lib/stores";
   import DictateButton from "./DictateButton.svelte";
+  import TagInput from "./TagInput.svelte";
   import { sttLang } from "@/lib/speech-lang";
   import { translateTarget } from "@/lib/translate-langs";
   import { MeaningSuggest } from "@/lib/suggest.svelte";
@@ -21,18 +22,24 @@
     layout = "row",
     extra,
     onresult,
+    onsubmitting,
+    onadded,
   }: {
     layout?: "row" | "compact";
     /** Thêm dữ liệu khi lưu (vd. bảng nổi gắn câu ngữ cảnh + trang nguồn). Nhận từ sắp lưu. */
     extra?: (word: string) => Record<string, unknown>;
     onresult?: (text: string, ok: boolean) => void;
+    /** Bắt đầu gửi lệnh lưu (vd. bảng nổi tạm ẩn thẻ mới cho tới khi chạy hiệu ứng). */
+    onsubmitting?: () => void;
+    /** Lưu xong: từ vừa lưu (duplicate = từ đã có, chỉ tăng số lần lưu). */
+    onadded?: (entry: Word, duplicate: boolean) => void;
   } = $props();
 
   const s = new MeaningSuggest();
   let tags = $state("");
   let wordInput = $state<HTMLInputElement | null>(null);
   let meaningInput = $state<HTMLInputElement | null>(null);
-  const listId = `tag-options-${Math.random().toString(36).slice(2, 8)}`;
+  const tagOptions = $derived(allTags($words)); // mọi tag trong sổ, cho danh sách gợi ý của ô tag
 
   onMount(async () => {
     const { lastTags = "" } = await chrome.storage.local.get("lastTags");
@@ -67,6 +74,7 @@
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
+    onsubmitting?.();
     const res = await send<{ ok: boolean; error?: string; duplicate?: boolean; entry?: Word }>({
       type: "SAVE_WORD",
       data: { word: s.word, meaning: s.meaning, meaningAuto: s.auto, tags, ...extra?.(s.word) },
@@ -82,7 +90,8 @@
     );
     chrome.storage.local.set({ lastTags: tags.trim() });
     s.reset();
-    wordInput?.focus();
+    if (onadded) onadded(res.entry, !!res.duplicate);
+    else wordInput?.focus();
   }
 </script>
 
@@ -133,22 +142,16 @@
       {@render meaningField("", "h-8 pr-8 text-sm", "", $t("add.meaning"))}
     </div>
     <div class="flex gap-2">
-      <Input bind:value={tags} list={listId} placeholder={$t("add.tagsPlaceholder")} aria-label={$t("add.tags")} class="h-8 flex-1 text-sm" />
+      <TagInput bind:value={tags} suggestions={tagOptions} placeholder={$t("add.tagsPlaceholder")} label={$t("add.tags")} class="min-w-0 flex-1" compact up />
       <Button type="submit" size="sm" class="px-3"><Plus /> {$t("add.submit")}</Button>
     </div>
-    <datalist id={listId}>
-      {#each allTags($words) as { tag } (tag)}<option value={tag}></option>{/each}
-    </datalist>
   </form>
 {:else}
   <!-- Trang sổ: một hàng -->
   <form class="flex flex-wrap gap-2" autocomplete="off" onsubmit={submit}>
     {@render wordField("min-w-48 flex-1", "pr-9 text-sm", "right-1.5", $t("add.wordPlaceholderLong"))}
     {@render meaningField("min-w-48 flex-1", "pr-9 text-sm", "right-1.5", $t("add.meaningOptional"))}
-    <Input bind:value={tags} list={listId} placeholder={$t("add.tagsPlaceholderLong")} aria-label={$t("add.tags")} class="w-52 text-sm" />
+    <TagInput bind:value={tags} suggestions={tagOptions} placeholder={$t("add.tagsPlaceholderLong")} label={$t("add.tags")} class="w-64" />
     <Button type="submit"><Plus /> {$t("add.submitLong")}</Button>
-    <datalist id={listId}>
-      {#each allTags($words) as { tag } (tag)}<option value={tag}></option>{/each}
-    </datalist>
   </form>
 {/if}

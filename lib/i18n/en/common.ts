@@ -50,6 +50,8 @@ export default {
   "common.saveFailed": "Couldn't save",
 
   "tag.remove": "Remove tag {tag}",
+  "tag.create": "Create tag “{tag}”",
+  "tag.empty": "No tags yet — type a name to create one",
 
   "speak.label": "Pronounce {word}",
   "speak.tooltip": "Pronounce",

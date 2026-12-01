@@ -6,7 +6,7 @@
 // - --pet-scale → độ phân giải canvas (canvas phóng bằng CSS scale như SVG).
 // Có file public/pets/<con>.glb thì dùng mô hình thật, chưa có thì dùng mô hình dựng bằng code.
 import type { PetKind, PetPose, PetView } from "@/lib/content/fab";
-import { createPet3D, type Pet3D, type Pet3DColors } from "./pet3d";
+import { createPet3D, type Pet3D, type Pet3DAccessories, type Pet3DColors } from "./pet3d";
 import { createPet3DGlb } from "./pet3d-glb";
 
 /** Màu CSS bất kỳ (var(), color-mix()…) → #rrggbb, nhờ trình duyệt tính giúp. */
@@ -46,6 +46,20 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
     throw e;
   }
 
+  // Trang sức: đọc biến CSS trên nút (petAccessoryVars trong lib/content/fab.ts)
+  const readAccessories = (): Pet3DAccessories => {
+    const cs = getComputedStyle(button);
+    const v = (name: string) => cs.getPropertyValue(name).trim();
+    const hat = (["party", "beanie", "crown"] as const).find((h) => v(`--pet-hat-${h}`) === "1") ?? "none";
+    return {
+      collar: v("--pet-collar-show") !== "0",
+      collarColor: cssHex(probe, "var(--pet-collar, #e5484d)"),
+      hat,
+      hatColor: cssHex(probe, "var(--pet-hat, #ec4899)"),
+    };
+  };
+  let acc = readAccessories();
+  pet.setAccessories?.(acc);
   const scale = () => Number.parseFloat(getComputedStyle(button).getPropertyValue("--pet-scale")) || 1;
   const ro = new ResizeObserver(() => pet.resize(scale()));
   ro.observe(canvas);
@@ -59,6 +73,8 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
     if (d !== dragging) (dragging = d), apply();
     const c = readColors();
     if (c.fur !== colors.fur || c.ear !== colors.ear || c.line !== colors.line) pet.setColors((colors = c));
+    const a = readAccessories();
+    if (JSON.stringify(a) !== JSON.stringify(acc)) pet.setAccessories?.((acc = a));
   });
   mo.observe(button, { attributes: true, attributeFilter: ["data-dragging", "style"] });
 
@@ -76,6 +92,9 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
     },
     land() {
       pet.land?.();
+    },
+    jump() {
+      pet.jump?.();
     },
     destroy() {
       ro.disconnect();

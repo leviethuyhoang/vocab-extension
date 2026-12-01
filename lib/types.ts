@@ -106,6 +106,14 @@ export interface Settings {
   fabPetCustom?: string;
   /** Kiểu hiển thị thú cưng: "2d" (SVG, mặc định) hoặc "3d" (Three.js, chỉ nạp khi chọn; không có WebGL thì về 2D). */
   fabPetRender?: "2d" | "3d";
+  /** Trang sức thú cưng: vòng cổ (mặc định bật; mèo chuông, chó thẻ tên, rồng đá đỏ). */
+  petCollar?: boolean;
+  /** Màu vòng cổ (#rrggbb); để trống = màu mặc định theo con (PET_COLLAR_DEFAULT). */
+  petCollarColor?: string;
+  /** Mũ: "none" (mặc định), "party" (mũ sinh nhật), "beanie" (mũ len), "crown" (vương miện). */
+  petHat?: "none" | "party" | "beanie" | "crown";
+  /** Màu mũ (#rrggbb); để trống = màu mặc định theo kiểu mũ (PET_HAT_DEFAULT). */
+  petHatColor?: string;
   /** Thú cưng nhắc ôn tập khi có từ đến hạn (mặc định bật). */
   petRemind?: boolean;
   /** Cũ (đã thay bằng fabIcon): false = nút tròn icon sổ. */

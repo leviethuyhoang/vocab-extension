@@ -116,15 +116,15 @@ const PARTS: Record<PetKind, PetParts> = {
     // Đuôi dày, mũi đuôi hình mũi tên
     tail: `<path d="M31 48.5 C38.5 50.5 42.5 46 41.2 40.5"/>`,
     tailTip: `<path class="vs-pet-horn" d="M41.2 36.2 L44.2 40.6 L41.3 42.6 L38.4 40.6 Z"/>`,
-    // Đôi cánh dơi nhỏ sau lưng (vỗ: xem CSS)
+    // Đôi cánh dơi to sau lưng: màng cánh mép lượn sóng + xương cánh (vỗ: xem CSS)
     back: `
-      <g class="vs-pet-wing vs-pet-wing-l"><path class="vs-pet-ear" d="M17 39.5 L6.5 30.5 Q7.6 35.2 5.8 37.4 Q8.8 37.6 9.2 40.6 Q12 39.8 14.6 43 Z"/></g>
-      <g class="vs-pet-wing vs-pet-wing-r"><path class="vs-pet-ear" d="M31 39.5 L41.5 30.5 Q40.4 35.2 42.2 37.4 Q39.2 37.6 38.8 40.6 Q36 39.8 33.4 43 Z"/></g>`,
+      <g class="vs-pet-wing vs-pet-wing-l"><path class="vs-pet-ear" d="M17 37 L9.6 28.4 L2.4 21.8 Q6 28.2 1.4 33.6 Q6.8 34.4 6.2 41 Q11 39.6 15.4 44.2 Z"/><path class="vs-pet-wing-bone" d="M17 37 L9.6 28.4 L2.4 21.8 M9.6 28.4 L1.8 33.4 M9.6 28.4 L6.4 40.6"/></g>
+      <g class="vs-pet-wing vs-pet-wing-r"><path class="vs-pet-ear" d="M31 37 L38.4 28.4 L45.6 21.8 Q42 28.2 46.6 33.6 Q41.2 34.4 41.8 41 Q37 39.6 32.6 44.2 Z"/><path class="vs-pet-wing-bone" d="M31 37 L38.4 28.4 L45.6 21.8 M38.4 28.4 L46.2 33.4 M38.4 28.4 L41.6 40.6"/></g>`,
     // Sọc ngang trên bụng
     belly: `<path class="vs-pet-scales" d="M19.6 41.6 h8.8 M18.8 44.4 h10.4 M19.6 47.2 h8.8"/>`,
     head: `
-        <path class="vs-pet-horn" d="M16.4 19.6 Q13.4 13.6 15.2 8.4 Q18.2 13.2 19.8 17.6 Z"/>
-        <path class="vs-pet-horn" d="M31.6 19.6 Q34.6 13.6 32.8 8.4 Q29.8 13.2 28.2 17.6 Z"/>
+        <path class="vs-pet-horn" d="M15.4 20.4 C10.6 17.6 7.2 12.6 9.6 6.6 C11 10.6 15.4 13.8 20.4 17.6 Z"/><path class="vs-pet-horn-ridge" d="M12.7 18.5 Q15.1 16.3 17.5 15.4 M10.8 16.3 Q12.9 14.3 15.1 13.5 M9.5 14 Q11.3 12.2 13.1 11.6 M8.9 11.4 Q10.1 10 11.4 9.8"/>
+        <path class="vs-pet-horn" d="M32.6 20.4 C37.4 17.6 40.8 12.6 38.4 6.6 C37 10.6 32.6 13.8 27.6 17.6 Z"/><path class="vs-pet-horn-ridge" d="M35.3 18.5 Q32.9 16.3 30.5 15.4 M37.2 16.3 Q35.1 14.3 32.9 13.5 M38.5 14 Q36.7 12.2 34.9 11.6 M39.1 11.4 Q37.9 10 36.6 9.8"/>
         <ellipse class="vs-pet-fur" cx="24" cy="26" rx="10.8" ry="9.4"/>
         <path class="vs-pet-fur" d="M22.2 17.4 L24 13.4 L25.8 17.4 Z"/>${EYES}
         <ellipse class="vs-pet-white" cx="24" cy="30.2" rx="6" ry="4"/>
@@ -155,7 +155,11 @@ const luminance = (h: string) => {
  * Biến CSS màu thú cưng (gắn lên nút nổi): lông, viền, tai (chó), nét mắt cười / nhắm.
  * Lông tối thì viền đen, tai sáng hơn lông, nét mắt màu trắng (mắt đen có lòng trắng nên vẫn rõ).
  */
+/** Biến CSS màu thú cưng + trang sức (petAccessoryVars), gắn lên nút nổi. */
 export function petColorVars(s: Settings): Record<string, string> {
+  return { ...furVars(s), ...petAccessoryVars(s) };
+}
+function furVars(s: Settings): Record<string, string> {
   const key = petColorOf(s);
   if (key === "accent")
     return {
@@ -173,7 +177,67 @@ export function petColorVars(s: Settings): Record<string, string> {
     "--pet-eye-line": dark ? "#ffffff" : "#24242c",
   };
 }
+// ---------- Trang sức: vòng cổ, mũ ----------
+// Truyền tới lớp vẽ bằng biến CSS trên nút (cùng chỗ với màu lông, nên bản nhẹ / bảng nổi / Pet Lab không phải
+// làm gì thêm): --pet-collar-show (0 / 1), --pet-collar (màu), --pet-hat-<kiểu> (0 / 1, đúng một kiểu = 1),
+// --pet-hat (màu). SVG 2D ẩn / hiện bằng opacity theo các biến này; 3D (lib/pet3d/fab-view.ts) đọc lại từ nút.
+export type PetHat = "none" | "party" | "beanie" | "crown";
+export const PET_HATS: PetHat[] = ["none", "party", "beanie", "crown"];
+export const PET_COLLAR_DEFAULT: Record<PetKind, string> = { cat: "#e5484d", dog: "#3b82f6", dragon: "#e8b931" };
+export const PET_HAT_DEFAULT: Record<Exclude<PetHat, "none">, string> = { party: "#ec4899", beanie: "#3b82f6", crown: "#f2c94c" };
+/** Màu gợi ý cho vòng cổ / mũ trong Cài đặt. */
+export const ACCESSORY_COLORS = ["#e5484d", "#f59e0b", "#f2c94c", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#f5f5f5"] as const;
+export const petHatOf = (s: Settings): PetHat => (PET_HATS.includes(s.petHat as PetHat) ? (s.petHat as PetHat) : "none");
+const petKindOf = (s: Settings): PetKind => (fabIconOf(s) === "book" ? "cat" : (fabIconOf(s) as PetKind));
+export const petCollarColorOf = (s: Settings) => (HEX_COLOR.test(s.petCollarColor || "") ? s.petCollarColor! : PET_COLLAR_DEFAULT[petKindOf(s)]);
+export const petHatColorOf = (s: Settings) => {
+  const hat = petHatOf(s);
+  return HEX_COLOR.test(s.petHatColor || "") ? s.petHatColor! : hat === "none" ? PET_HAT_DEFAULT.party : PET_HAT_DEFAULT[hat];
+};
+export function petAccessoryVars(s: Settings): Record<string, string> {
+  const hat = petHatOf(s);
+  return {
+    "--pet-collar-show": s.petCollar === false ? "0" : "1",
+    "--pet-collar": petCollarColorOf(s),
+    "--pet-hat": petHatColorOf(s),
+    ...Object.fromEntries(PET_HATS.filter((h) => h !== "none").map((h) => [`--pet-hat-${h}`, h === hat ? "1" : "0"])),
+  };
+}
+
 export const petColorStyle = (s: Settings) => Object.entries(petColorVars(s)).map(([k, v]) => `${k}:${v}`).join(";");
+
+/** Mũ 2D (trong nhóm đầu nên nghiêng / gục theo đầu), mỗi kiểu một nhóm, hiện theo --pet-hat-<kiểu>. */
+const HATS = `
+        <g class="vs-pet-hat vs-pet-hat-party">
+          <path class="vs-pet-hat-fill" d="M19.2 18.2 L23.6 6.6 L28.4 18.2 Q24 19.6 19.2 18.2 Z"/>
+          <path class="vs-pet-hat-dots" d="M22 12.4 h.01 M25.2 15.6 h.01 M21.4 16.4 h.01 M24.6 10.2 h.01"/>
+          <circle class="vs-pet-hat-pom" cx="23.6" cy="6.4" r="1.6"/>
+        </g>
+        <g class="vs-pet-hat vs-pet-hat-beanie">
+          <path class="vs-pet-hat-fill" d="M17 19.2 Q16.8 11.2 24 11 Q31.2 11.2 31 19.2 Z"/>
+          <path class="vs-pet-hat-band" d="M16.6 19.4 Q24 17.4 31.4 19.4 L31.2 21.2 Q24 19.4 16.8 21.2 Z"/>
+          <circle class="vs-pet-hat-pom" cx="24" cy="10.4" r="2"/>
+        </g>
+        <g class="vs-pet-hat vs-pet-hat-crown">
+          <path class="vs-pet-hat-fill" d="M18.6 18.8 L18 12.2 L21.2 15 L24 10.6 L26.8 15 L30 12.2 L29.4 18.8 Q24 20 18.6 18.8 Z"/>
+          <circle class="vs-pet-hat-gem" cx="24" cy="16.6" r="1.1"/>
+          <circle class="vs-pet-hat-gem2" cx="20.6" cy="17.2" r=".7"/>
+          <circle class="vs-pet-hat-gem2" cx="27.4" cy="17.2" r=".7"/>
+        </g>`;
+/** Vòng cổ 2D: dải cong dưới cằm + mặt dây theo con (mèo chuông, chó thẻ tên, rồng đá đỏ), hiện theo --pet-collar-show. */
+function collarSvg(kind: PetKind) {
+  const charm =
+    kind === "cat"
+      ? `<circle class="vs-pet-charm" cx="24" cy="38.2" r="1.7"/><path class="vs-pet-stroke" d="M23 38.7 h2" stroke-width=".5"/>`
+      : kind === "dog"
+        ? `<circle class="vs-pet-charm" cx="24" cy="38.6" r="1.9"/>`
+        : `<path class="vs-pet-charm-gem" d="M24 36.4 L25.5 37.9 L24 39.6 L22.5 37.9 Z"/>`;
+  return `
+      <g class="vs-pet-collar">
+        <path class="vs-pet-collar-line" d="M16.2 33.4 Q24 39.2 31.8 33.4"/>
+        <path class="vs-pet-collar-band" d="M16.2 33.4 Q24 39.2 31.8 33.4"/>${charm}
+      </g>`;
+}
 
 /** SVG của một con thú cưng (dạng chuỗi để script nhẹ dùng innerHTML, bảng nổi đầy đủ dùng {@html}). */
 export function petSvg(kind: PetKind): string {
@@ -194,8 +258,8 @@ export function petSvg(kind: PetKind): string {
         <rect class="vs-pet-fur" x="16.5" y="38" width="4.6" height="12" rx="2.3"/>
         <ellipse class="vs-pet-white" cx="18.8" cy="48.6" rx="2.2" ry="1.7"/>
       </g>
-      <g class="vs-pet-head">${head}
-      </g>
+      <g class="vs-pet-head">${head}${HATS}
+      </g>${collarSvg(kind)}
       <g class="vs-pet-arm vs-pet-arm-r">
         <rect class="vs-pet-fur" x="26.9" y="38" width="4.6" height="12" rx="2.3"/>
         <ellipse class="vs-pet-white" cx="29.2" cy="48.6" rx="2.2" ry="1.7"/>
@@ -343,6 +407,8 @@ export interface PetView {
   tilt(deg: number): void;
   /** Tiếp đất sau khi bị thả (nhún xuống, bật lên, đứng yên). */
   land(): void;
+  /** Nhảy lên khi được bấm (lấy đà, bật lên, rơi xuống, nhún). */
+  jump(): void;
   destroy(): void;
 }
 export type PetRender = "2d" | "3d";
@@ -351,10 +417,21 @@ export const petRenderOf = (s: Settings): PetRender => (s.fabPetRender === "3d" 
 /** Lớp vẽ SVG: đặt data-pose / data-talking / --pet-tilt lên <svg> (CSS trong assets/fab.css làm phần còn lại). */
 /** Thời gian diễn tiếp đất (ms), khớp animation vs-pet-land trong assets/fab.css. */
 export const LAND_MS = 650;
+/** Thời gian một cú nhảy khi bấm (ms), khớp animation vs-pet-jump trong assets/fab.css. */
+export const JUMP_MS = 720;
+
+/** Gắn lại một data-* trên <svg> trong `ms` (gỡ rồi gắn để animation CSS chạy lại từ đầu). */
+function replay(el: SVGElement, attr: "landing" | "jumping", ms: number, timers: Map<string, ReturnType<typeof setTimeout>>) {
+  clearTimeout(timers.get(attr));
+  delete el.dataset[attr];
+  void el.getBoundingClientRect();
+  el.dataset[attr] = "";
+  timers.set(attr, setTimeout(() => delete el.dataset[attr], ms));
+}
 export function svgPetView(button: HTMLElement): PetView {
   const svg = () => button.querySelector<SVGElement>("svg.vs-pet");
   let talkTimer: ReturnType<typeof setTimeout> | undefined;
-  let landTimer: ReturnType<typeof setTimeout> | undefined;
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
   return {
     kind: "2d",
     pose(p) {
@@ -373,18 +450,18 @@ export function svgPetView(button: HTMLElement): PetView {
       svg()?.style.setProperty("--pet-tilt", `${deg.toFixed(2)}deg`);
     },
     land() {
-      // CSS [data-landing] trong assets/fab.css; gỡ rồi gắn lại để thả liên tiếp vẫn chạy lại từ đầu
+      // CSS [data-landing] trong assets/fab.css
       const el = svg();
-      if (!el) return;
-      clearTimeout(landTimer);
-      delete el.dataset.landing;
-      void el.getBoundingClientRect();
-      el.dataset.landing = "";
-      landTimer = setTimeout(() => delete el.dataset.landing, LAND_MS);
+      if (el) replay(el, "landing", LAND_MS, timers);
+    },
+    jump() {
+      // CSS [data-jumping] trong assets/fab.css
+      const el = svg();
+      if (el) replay(el, "jumping", JUMP_MS, timers);
     },
     destroy() {
       clearTimeout(talkTimer);
-      clearTimeout(landTimer);
+      timers.forEach((t) => clearTimeout(t));
       const el = svg();
       if (el) delete el.dataset.talking, el.style.setProperty("--pet-tilt", "0deg");
     },
@@ -526,13 +603,29 @@ export function startPet(button: HTMLElement, register = true): PetController {
   button.addEventListener("pointerdown", poke); // bấm / kéo thả
   // Thả ra sau khi kéo ([data-dragging] mất đi, cả bản nhẹ lẫn bảng nổi đầy đủ): diễn tiếp đất
   let wasDragging = button.hasAttribute("data-dragging");
+  let pressDragged = false; // lần nhấn hiện tại đã thành kéo thả
   const dragObserver = new MutationObserver(() => {
     const d = button.hasAttribute("data-dragging");
+    if (d) pressDragged = true;
     if (wasDragging && !d && !reduced) view.land();
     wasDragging = d;
   });
   dragObserver.observe(button, { attributes: true, attributeFilter: ["data-dragging"] });
+  // Bấm (nhấn rồi thả, không kéo): nhảy lên. Bản nhẹ bấm xong thì chuyển sang bảng nổi đầy đủ (gỡ nút cũ, vẽ nút
+  // mới): ghi lại lúc bấm để nút mới nhảy tiếp (xem cuối hàm), nhìn như một cú nhảy liền mạch.
+  const press = (e: PointerEvent) => {
+    if (e.button === 0) pressDragged = false;
+  };
+  const release = (e: PointerEvent) => {
+    if (e.button !== 0 || pressDragged || reduced) return;
+    (globalThis as { __vsPetJumpAt?: number }).__vsPetJumpAt = performance.now();
+    view.jump();
+  };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
   setView(view);
+  const jumpedAt = (globalThis as { __vsPetJumpAt?: number }).__vsPetJumpAt;
+  if (jumpedAt && performance.now() - jumpedAt < 400 && !reduced) view.jump();
   timer = setTimeout(idle, 4000);
 
   const controller: PetController = {
@@ -601,6 +694,8 @@ export function startPet(button: HTMLElement, register = true): PetController {
       delete button.dataset.render;
       tiltSinks.delete(button);
       dragObserver.disconnect();
+      button.removeEventListener("pointerdown", press);
+      button.removeEventListener("pointerup", release);
       button.removeEventListener("pointerenter", enter);
       button.removeEventListener("pointerleave", leave);
       button.removeEventListener("pointerdown", poke);

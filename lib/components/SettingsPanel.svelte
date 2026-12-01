@@ -15,7 +15,7 @@
   import { Button } from "@/lib/components/ui/button";
   import { Label } from "@/lib/components/ui/label";
   import { Slider } from "@/lib/components/ui/slider";
-  import { FAB_EDGE, FAB_EDGE_MAX, fabIconOf, PET_COLORS, PET_SIZE_DEFAULT, PET_SIZE_MAX, PET_SIZE_MIN, petColorOf, petRenderOf, type FabIcon, type PetRender } from "@/lib/content/fab";
+  import { ACCESSORY_COLORS, FAB_EDGE, FAB_EDGE_MAX, fabIconOf, PET_COLORS, petCollarColorOf, petHatColorOf, petHatOf, type PetHat, PET_SIZE_DEFAULT, PET_SIZE_MAX, PET_SIZE_MIN, petColorOf, petRenderOf, type FabIcon, type PetRender } from "@/lib/content/fab";
   import { Switch } from "@/lib/components/ui/switch";
   import ChoiceSelect from "./ChoiceSelect.svelte";
   import GoogleCloudPanel from "./GoogleCloudPanel.svelte";
@@ -665,6 +665,32 @@
           </div>
         </div>
       {/if}
+    {#if fabIconOf(s) !== "book"}
+      <!-- Trang sức: vòng cổ (bật / tắt, màu), mũ (kiểu, màu); 2D và 3D cùng đọc các cài đặt này -->
+      {@render section($t("settings.sectionAccessories"))}
+      {@render toggleRow("petCollar", $t("settings.petCollar"), $t("settings.petCollarHint"))}
+      {#if on("petCollar")}
+        {@render accessoryColors($t("settings.petCollarColor"), petCollarColorOf(s), (c) => updateSettings({ petCollarColor: c }))}
+      {/if}
+      <div class={cn(rowClass, variant === "page" && "mb-1")}>
+        <Label class={labelClass} for="set-pet-hat-{variant}">{$t("settings.petHat")}</Label>
+        <div class="min-w-0 flex-1"><ChoiceSelect
+          id="set-pet-hat-{variant}"
+          full
+          value={petHatOf(s)}
+          options={[
+            { value: "none", label: $t("settings.petHatNone") },
+            { value: "party", label: $t("settings.petHatParty") },
+            { value: "beanie", label: $t("settings.petHatBeanie") },
+            { value: "crown", label: $t("settings.petHatCrown") },
+          ]}
+          onchange={(v) => updateSettings({ petHat: v as PetHat, petHatColor: "" })}
+        /></div>
+      </div>
+      {#if petHatOf(s) !== "none"}
+        {@render accessoryColors($t("settings.petHatColor"), petHatColorOf(s), (c) => updateSettings({ petHatColor: c }))}
+      {/if}
+    {/if}
     {#if variant === "page"}<p class="mb-3 text-xs text-muted-foreground">{$t("settings.fabIconHint")}</p>{/if}
     {#if fabIconOf(s) !== "book"}
       {@render toggleRow("petRemind", $t("settings.petRemind"), $t("settings.petRemindHint"))}
@@ -678,6 +704,31 @@
   </section>
 </div>
 {/if}
+
+{#snippet accessoryColors(label: string, current: string, pick: (color: string) => void)}
+  {@const preset = (ACCESSORY_COLORS as readonly string[]).includes(current.toLowerCase())}
+  <div class={cn(rowClass, variant === "page" && "mb-2")}>
+    <span class={cn(labelClass, "text-sm font-medium")}>{label}</span>
+    <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={label}>
+      {#each ACCESSORY_COLORS as color (color)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={current.toLowerCase() === color}
+          aria-label={color}
+          title={color}
+          class={cn(
+            "size-5 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform hover:scale-115 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3",
+            current.toLowerCase() === color && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+          )}
+          style="background: {color}"
+          onclick={() => pick(color)}
+        ></button>
+      {/each}
+      <ColorPicker value={current} selected={!preset} label={label} onchange={pick} />
+    </div>
+  </div>
+{/snippet}
 
 {#snippet toggleRow(key: keyof Settings, label: string, hint = "", defaultOn = true)}
   <!-- Trang sổ: nhãn đầy đủ + dòng giải thích. Popup (hẹp): nhãn ngắn + icon ⓘ, rê chuột / focus thì tooltip

@@ -13,8 +13,11 @@ import {
   CircleGeometry,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DataTexture,
   DirectionalLight,
+  DoubleSide,
+  ExtrudeGeometry,
   Group,
   HemisphereLight,
   Mesh,
@@ -24,7 +27,9 @@ import {
   PerspectiveCamera,
   RedFormat,
   Scene,
+  Shape,
   SphereGeometry,
+  TorusGeometry,
   TubeGeometry,
   Vector3,
   WebGLRenderer,
@@ -40,6 +45,12 @@ export interface Pet3DColors {
   fur: string;
   line: string;
   ear: string;
+}
+export interface Pet3DAccessories {
+  collar: boolean;
+  collarColor: string;
+  hat: "none" | "party" | "beanie" | "crown";
+  hatColor: string;
 }
 export interface Pet3DStats {
   fps: number;
@@ -57,6 +68,10 @@ export interface Pet3D {
   setTilt(deg: number): void;
   /** Tiếp đất sau khi bị thả: nhún xuống, bật lên, đứng yên (mô hình GLB chưa có thì bỏ qua). */
   land?(): void;
+  /** Trang sức: vòng cổ (bật / tắt, màu), mũ (kiểu, màu). */
+  setAccessories?(a: Pet3DAccessories): void;
+  /** Nhảy lên khi được bấm: lấy đà, bật lên, rơi xuống, nhún (mô hình GLB chưa có thì bỏ qua). */
+  jump?(): void;
   /** Đọc lại cỡ canvas; `scale` = cỡ thú cưng (CSS scale phóng canvas, nên tăng độ phân giải theo). */
   resize(scale?: number): void;
   stats(): Pet3DStats;
@@ -85,7 +100,7 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   ramp.minFilter = ramp.magFilter = NearestFilter;
   ramp.needsUpdate = true;
   const disposables: (BufferGeometry | Material | DataTexture)[] = [ramp];
-  const toon = (color: string | number) => {
+  const toon = (color: string | number | Color) => {
     const m = new MeshToonMaterial({ color: new Color(color), gradientMap: ramp });
     disposables.push(m);
     return m;
@@ -121,6 +136,39 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     return o;
   };
   const sphere = (r: number, seg = 24) => new SphereGeometry(r, seg, Math.round(seg * 0.75));
+  /**
+   * Ống thon dần theo đường cong (sừng, xương cánh): bán kính r0 ở gốc → r1 ở ngọn. Viền vẽ bằng một ống thứ hai dày
+   * hơn `line` (thay cho cách phóng to cả khối của part(), vốn lệch xa với vật dài không nằm giữa gốc toạ độ).
+   */
+  const taper = (pts: Vector3[], r0: number, r1: number, mat: Material, line = 0.035) => {
+    const curve = new CatmullRomCurve3(pts);
+    const seg = 20;
+    const radial = 12;
+    const make = (a: number, b: number) => {
+      const geo = new TubeGeometry(curve, seg, 1, radial, false);
+      const pos = geo.attributes.position!;
+      const c = new Vector3();
+      const v = new Vector3();
+      for (let i = 0; i <= seg; i++) {
+        curve.getPointAt(i / seg, c);
+        const r = a + (b - a) * (i / seg);
+        for (let j = 0; j <= radial; j++) {
+          const k = i * (radial + 1) + j;
+          v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+          pos.setXYZ(k, v.x, v.y, v.z);
+        }
+      }
+      geo.computeVertexNormals();
+      disposables.push(geo);
+      return geo;
+    };
+    const g = new Group();
+    g.add(new Mesh(make(r0, r1), mat));
+    g.add(new Mesh(make(r0 + line, r1 + line * 0.6), outlineMat));
+    // Bịt gốc (tròn) để không lộ lỗ ống
+    g.add(at(new Mesh(sphere(r0, 12), mat), pts[0]!.x, pts[0]!.y, pts[0]!.z));
+    return g;
+  };
 
   // ---------- Mô hình ----------
   const pivot = new Group(); // điểm nắm (đỉnh đầu): xoay khi đung đưa, nhấc lên khi bị kéo
@@ -143,21 +191,108 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   scene.add(shadow);
 
   // Thân + bụng
-  breath.add(at(part(sphere(0.9), furMat), 0, 0.9, 0, 1, 1.05, 0.92));
-  breath.add(at(part(sphere(0.6), whiteMat, false), 0, 0.8, 0.6, 1, 1.08, 0.5));
+  breath.add(at(part(sphere(0.7), furMat), 0, 0.74, 0, 1, 1.06, 0.92)); // thân nhỏ hơn đầu
+  breath.add(at(part(sphere(0.46), whiteMat, false), 0, 0.67, 0.46, 1, 1.08, 0.5));
+  // ---------- Vòng cổ: vòng tròn ôm cổ (chỗ thân nối đầu), hơi chúc ra trước; mèo: chuông, chó: thẻ tên, rồng: vòng vàng ----------
+  // Trang sức (vòng cổ, mũ) bật / tắt và đổi màu qua setAccessories; mặc định chỉ có vòng cổ.
+  const collarMat = toon(kind === "cat" ? 0xe5484d : kind === "dog" ? 0x3b82f6 : 0xe8b931);
+  const collarAll = new Group();
+  breath.add(collarAll);
+  const collar = new Group();
+  collar.position.set(0, 1.22, 0.02);
+  collar.rotation.x = Math.PI / 2 + 0.22;
+  const ring = part(new TorusGeometry(0.54, 0.065, 10, 40), collarMat);
+  ring.scale.set(1, 0.94, 1);
+  collar.add(ring);
+  collarAll.add(collar);
+  const goldMat = toon(0xf2c94c);
+  const charmAt = onCollar();
+  if (kind === "cat") {
+    // Chuông nhỏ: quả cầu vàng + khe đen
+    const bell = at(part(sphere(0.12, 16), goldMat), charmAt.x, charmAt.y - 0.1, charmAt.z + 0.1);
+    bell.add(at(part(sphere(0.035, 8), inkMat, false), 0, -0.05, 0.1, 1.6, 0.5, 0.5));
+    collarAll.add(bell);
+  } else if (kind === "dog") {
+    // Thẻ tên tròn
+    const tag = part(new CylinderGeometry(0.12, 0.12, 0.035, 20), goldMat);
+    tag.rotation.x = Math.PI / 2 - 0.25;
+    tag.position.set(charmAt.x, charmAt.y - 0.13, charmAt.z + 0.1);
+    collarAll.add(tag);
+  } else {
+    // Viên đá tròn đỏ trên vòng vàng
+    collarAll.add(at(part(sphere(0.09, 12), toon(0xd64545)), charmAt.x, charmAt.y - 0.02, charmAt.z + 0.06, 1, 1, 0.6));
+  }
+  /** Điểm chính giữa phía trước của vòng cổ (toạ độ trong breath). */
+  function onCollar() {
+    collar.updateMatrix();
+    return new Vector3(0, 0.54, 0).applyMatrix4(collar.matrix); // trục y của vòng xoay thành hướng ra trước
+  }
+
+  // ---------- Chi tiết bụng (bám theo mặt cong của mảng trắng: elip tâm (0; 0,67; 0,46), bán trục 0,46 × 0,5 × 0,23) ----------
+  const BELLY = { x: 0.46, y: 0.5, z: 0.23, cy: 0.67, cz: 0.46 };
+  /** Điểm trên mặt trước mảng bụng: a, b ∈ [-1, 1] theo chiều ngang / dọc; `lift` = nhô ra ngoài thêm. */
+  const onBelly = (a: number, b: number, lift = 0.012) => {
+    const k = Math.sqrt(Math.max(0, 1 - a * a - b * b));
+    return new Vector3(BELLY.x * a, BELLY.cy + BELLY.y * b, BELLY.cz + (BELLY.z + lift) * k + lift);
+  };
+  // Màu vân bụng: pha màu lông với trắng (như sọc bụng bản 2D), đổi theo setColors
+  const stripeMat = toon(new Color(colors.fur).lerp(new Color(0xffffff), 0.62));
+  if (kind === "dragon") {
+    // Rồng: các tấm vảy ngang trên bụng, cong theo thân, hẹp dần xuống dưới
+    for (const [b, w] of [[0.52, 0.62], [0.2, 0.78], [-0.14, 0.78], [-0.46, 0.62]] as const) {
+      const pts = Array.from({ length: 9 }, (_, i) => onBelly(-w + (2 * w * i) / 8, b - 0.06 * Math.cos(((i - 4) / 4) * (Math.PI / 2))));
+      const geo = new TubeGeometry(new CatmullRomCurve3(pts), 24, 0.028, 6);
+      disposables.push(geo);
+      breath.add(new Mesh(geo, stripeMat));
+    }
+  } else {
+    // Mèo / chó: chỏm lông xù ở ngực (ba búp trắng nhô lên mép trên mảng bụng)
+    // (chó đeo thẻ tên giữa ngực nên chỉ có hai búp hai bên)
+    for (const [a, r] of (kind === "dog" ? [[-0.34, 0.12], [0.34, 0.12]] : [[-0.3, 0.12], [0, 0.14], [0.3, 0.12]]) as [number, number][]) {
+      const tuft = at(part(new ConeGeometry(r, 0.22, 12), whiteMat, false), 0, 0, 0);
+      tuft.position.copy(onBelly(a, 0.74, 0)).add(new Vector3(0, 0.04, 0));
+      tuft.rotation.set(0.35, 0, -a * 0.6);
+      breath.add(tuft);
+    }
+    // Rốn nhỏ
+    const navel = at(part(sphere(0.035, 10), stripeMat, false), 0, 0, 0, 1, 0.7, 0.5);
+    navel.position.copy(onBelly(0, -0.35, 0.004));
+    breath.add(navel);
+    if (kind === "dog") {
+      // Chó: đốm màu tai trên bụng
+      const spot = at(part(sphere(0.1, 16), earMat, false), 0, 0, 0, 1.25, 0.95, 0.35);
+      spot.position.copy(onBelly(0.42, 0.18, 0));
+      spot.rotation.y = 0.5;
+      breath.add(spot);
+    }
+  }
 
   // Chân (chỉ hiện khi đứng)
   const legs = new Group();
   for (const x of [-0.35, 0.35]) legs.add(at(part(new CapsuleGeometry(0.2, 0.35, 6, 12), furMat), x, 0.32, 0.05));
   root.add(legs);
 
-  // Tay: khớp ở vai, khối thả xuống
+  // Bàn chân khi ngồi: hai khối tròn dẹt chìa ra trước bụng, đầu ngón trắng; đứng lên (hiện chân) thì thu lại
+  const sitFeet = new Group();
+  for (const s of [-1, 1]) {
+    const f = at(part(sphere(0.23), furMat), s * 0.33, 0.14, 0.51, 1, 0.7, 1.35);
+    f.rotation.y = s * 0.25;
+    f.add(at(part(sphere(0.15, 16), whiteMat, false), 0, -0.02, 0.13, 1.1, 0.9, 0.8));
+    sitFeet.add(f);
+  }
+  root.add(sitFeet);
+
+  // Tay: khớp ở vai (nhô ra trước ngực), khối thả xuống chếch ra trước để không lút vào thân tròn
   const arm = (x: number) => {
     const pivot = new Group();
-    pivot.position.set(x, 1.3, 0.45);
-    const a = at(part(new CapsuleGeometry(0.17, 0.5, 6, 12), furMat), 0, -0.42, 0);
-    a.add(at(part(sphere(0.16), whiteMat, false), 0, -0.36, 0.02));
-    pivot.add(a);
+    pivot.position.set(x, 1.15, 0.44);
+    const fwd = new Group();
+    fwd.rotation.x = -0.38;
+    fwd.rotation.z = Math.sign(x) * 0.3; // bàn tay dang ra hai bên
+    const a = at(part(new CapsuleGeometry(0.17, 0.34, 6, 12), furMat), 0, -0.34, 0);
+    a.add(at(part(sphere(0.16), whiteMat, false), 0, -0.28, 0.02));
+    fwd.add(a);
+    pivot.add(fwd);
     breath.add(pivot);
     return pivot;
   };
@@ -166,7 +301,7 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
 
   // Đuôi: ống cong, khớp ở lưng
   const tail = new Group();
-  tail.position.set(0.25, 0.45, -0.7);
+  tail.position.set(0.2, 0.37, -0.55);
   const tailCurve =
     kind === "dog"
       ? new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(0.25, 0.25, -0.35), new Vector3(0.3, 0.75, -0.45)])
@@ -180,17 +315,51 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   }
   breath.add(tail);
 
-  // Cánh rồng
+  // Cánh rồng kiểu cánh dơi: xương cánh (vai → khuỷu → cổ tay, móng nhỏ ở cổ tay) và 3 ngón xoè ra, màng cánh căng
+  // giữa các ngón với mép sau lượn sóng. Toạ độ trong mặt phẳng cánh: x hướng ra ngoài, y hướng lên, gốc ở vai.
   const wings: Group[] = [];
   if (kind === "dragon") {
+    const membraneMat = earMat; // dùng chung vật liệu "tai" để đổi màu (setColors) ăn theo
+    membraneMat.side = DoubleSide;
+    const SHOULDER = [0, 0.05] as const;
+    const ELBOW = [0.42, 0.52] as const;
+    const WRIST = [0.8, 0.62] as const;
+    // Ngọn ngón cụp xuống (rủ như cánh dơi đang nghỉ)
+    const TIPS = [
+      [1.36, 0.72],
+      [1.36, 0.02],
+      [0.92, -0.44],
+    ] as const;
     for (const s of [-1, 1]) {
-      const w = new Group();
-      w.position.set(s * 0.45, 1.25, -0.55);
-      const g = part(new ConeGeometry(0.8, 1.6, 3), earMat);
-      g.scale.set(1, 1, 0.16);
-      g.rotation.z = s * -1.05;
-      g.position.set(s * 0.65, 0.35, 0);
+      const w = new Group(); // khớp vai: xoay quanh trục dọc khi vỗ cánh
+      w.position.set(s * 0.39, 1.24, -0.46);
+      const g = new Group();
+      g.rotation.set(0.12, s * 0.38, s * -0.08); // hơi ngả ra sau lưng, rủ xuống
+      g.scale.setScalar(1.25);
       w.add(g);
+      const P = (x: number, y: number, z = 0) => new Vector3(s * x, y, z);
+      // Màng cánh: hình dạng phẳng, ép dày mỏng có bo mép
+      const shape = new Shape();
+      shape.moveTo(s * SHOULDER[0], SHOULDER[1]);
+      shape.lineTo(s * ELBOW[0], ELBOW[1]);
+      shape.lineTo(s * WRIST[0], WRIST[1]);
+      shape.lineTo(s * TIPS[0][0], TIPS[0][1]);
+      shape.quadraticCurveTo(s * 1.02, 0.4, s * TIPS[1][0], TIPS[1][1]); // mép sau lõm vào giữa các ngón
+      shape.quadraticCurveTo(s * 0.92, -0.06, s * TIPS[2][0], TIPS[2][1]);
+      shape.quadraticCurveTo(s * 0.5, -0.06, s * 0.05, -0.36);
+      shape.lineTo(s * SHOULDER[0], SHOULDER[1]);
+      const geo = new ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 12 });
+      geo.translate(0, 0, -0.015);
+      disposables.push(geo);
+      g.add(new Mesh(geo, membraneMat));
+      // Xương: cánh tay dày, ngón mảnh, nằm nổi trên màng
+      g.add(taper([P(...SHOULDER, 0.02), P(...ELBOW, 0.04), P(...WRIST, 0.03)], 0.085, 0.06, furMat, 0.03));
+      for (const [x, y] of TIPS) g.add(taper([P(...WRIST, 0.03), P((WRIST[0] + x) / 2, (WRIST[1] + y) / 2 + 0.04, 0.03), P(x, y, 0.02)], 0.05, 0.018, furMat, 0.025));
+      // Móng ở cổ tay
+      const claw = part(new ConeGeometry(0.06, 0.2, 8), hornMat);
+      claw.position.copy(P(WRIST[0] + 0.02, WRIST[1] + 0.12, 0.04));
+      claw.rotation.z = s * -0.35;
+      g.add(claw);
       breath.add(w);
       wings.push(w);
     }
@@ -198,9 +367,56 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
 
   // Đầu
   const head = new Group();
-  head.position.set(0, 2.05, 0.05);
+  head.position.set(0, 1.96, 0.05);
   breath.add(head);
   head.add(at(part(sphere(0.85, 32), furMat), 0, 0, 0, 1.1, 0.95, 0.95));
+  // ---------- Mũ (trên đỉnh đầu, giữa hai tai / sừng; mỗi kiểu một nhóm, setAccessories chọn nhóm hiện) ----------
+  const hatMat = toon(0xec4899);
+  const hatBandMat = toon(0xb83280);
+  const pomMat = toon(0xffffff);
+  const hats: Record<string, Group> = {};
+  {
+    // Mũ sinh nhật: nón nhọn hơi nghiêng, chấm trắng, quả bông trên chóp
+    const g = new Group();
+    g.position.set(0.05, 0.86, 0.05);
+    g.rotation.z = -0.14;
+    g.add(at(part(new ConeGeometry(0.3, 0.78, 24), hatMat), 0, 0.36, 0));
+    for (const [y, a] of [[0.14, 0.4], [0.32, 2.2], [0.5, 4.1], [0.24, 5.4]] as const) {
+      const r = 0.3 * (1 - y / 0.78) + 0.012;
+      g.add(at(new Mesh(sphere(0.04, 8), pomMat), Math.sin(a) * r, y - 0.03, Math.cos(a) * r));
+    }
+    g.add(at(part(sphere(0.1, 12), pomMat), 0, 0.78, 0));
+    hats.party = g;
+  }
+  {
+    // Mũ len: nửa quả cầu ôm đầu, viền gấp dày, quả bông to
+    const g = new Group();
+    g.position.set(0, 0.52, 0);
+    const dome = part(new SphereGeometry(0.66, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), hatMat);
+    dome.scale.set(1.08, 0.78, 1);
+    g.add(dome);
+    const brim = at(part(new TorusGeometry(0.66, 0.08, 10, 40), hatBandMat), 0, 0.02, 0, 1.08, 1, 1);
+    brim.rotation.x = Math.PI / 2;
+    g.add(brim);
+    g.add(at(part(sphere(0.15, 14), pomMat), 0, 0.55, 0));
+    hats.beanie = g;
+  }
+  {
+    // Vương miện: vòng trụ hở + 5 mũi nhọn, đá đỏ phía trước
+    const g = new Group();
+    g.position.set(0, 0.8, 0.02);
+    g.rotation.x = -0.12;
+    const band = part(new CylinderGeometry(0.36, 0.38, 0.2, 28, 1, true), hatMat);
+    hatMat.side = DoubleSide;
+    g.add(band);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      g.add(at(part(new ConeGeometry(0.08, 0.24, 8), hatMat), Math.sin(a) * 0.36, 0.2, Math.cos(a) * 0.36));
+    }
+    g.add(at(part(sphere(0.06, 10), toon(0xd64545)), 0, 0.01, 0.38, 1, 1, 0.6));
+    hats.crown = g;
+  }
+  // (gắn vào đầu sau khi đo chiều cao mô hình modelH, để mũ không làm khung hình co lại)
   head.add(at(part(sphere(0.38), whiteMat, false), 0, -0.24, 0.66, 1.25, 0.85, 0.6));
   head.add(at(part(sphere(0.08, 12), kind === "dog" || kind === "dragon" ? inkMat : pinkMat, false), 0, -0.1, 0.9, 1.2, 0.85, 1));
   for (const s of [-1, 1]) head.add(at(part(sphere(0.13, 12), pinkMat, false), s * 0.55, -0.22, 0.6, 1.2, 0.7, 0.4));
@@ -229,10 +445,10 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
       g.rotation.z = s * 0.3;
       g.add(at(part(sphere(0.3), earMat), 0, -0.25, 0, 0.75, 1.5, 0.45));
     } else {
-      g.position.set(s * 0.42, 0.85, -0.05);
-      g.rotation.z = s * -0.4;
-      g.rotation.x = -0.25;
-      g.add(part(new ConeGeometry(0.17, 0.85, 12), hornMat));
+      // Sừng to, thon, cong nhẹ ra sau và hơi chĩa ra ngoài
+      g.position.set(s * 0.4, 0.7, -0.08);
+      g.rotation.z = s * -0.12;
+      g.add(taper([new Vector3(0, 0, 0), new Vector3(s * 0.08, 0.38, -0.06), new Vector3(s * 0.26, 0.7, -0.18), new Vector3(s * 0.48, 0.86, -0.34)], 0.24, 0.03, hornMat));
     }
     head.add(g);
     ears.push(g);
@@ -241,6 +457,10 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
 
   // Máy quay theo chiều cao thật của mô hình (tư thế ngồi, cả tai / sừng); điểm nắm ở đỉnh đầu
   const modelH = new Box3().setFromObject(root).max.y;
+  for (const g of Object.values(hats)) {
+    g.visible = false;
+    head.add(g);
+  }
   const grabTargetY = frameCamera(camera, modelH, mode);
   const foot = new Vector3();
   const placeShadow = () => {
@@ -269,6 +489,23 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     if (u < 0) return 0;
     if (u >= 1) return (landAt = -1), 0;
     return Math.sin(u * Math.PI * 2.6) * (1 - u) ** 2 * 0.3;
+  };
+  // Nhảy khi bấm (JUMP_S giây): lấy đà (bẹp) → bật lên (vươn dài, bay theo đường parabol) → chạm đất (bẹp) → đứng yên.
+  // Trả về [độ cao, squash].
+  const JUMP_S = 0.72;
+  const JUMP_H = 0.32; // × chiều cao con vật
+  let jumpAt = -1;
+  const jumpState = (now: number): [number, number] => {
+    if (jumpAt < 0) return [0, 0];
+    const u = (now - jumpAt) / 1000 / JUMP_S;
+    if (u >= 1) return (jumpAt = -1), [0, 0];
+    if (u < 0.16) return [0, Math.sin((u / 0.16) * Math.PI) * 0.2]; // lấy đà
+    if (u < 0.7) {
+      const a = (u - 0.16) / 0.54; // 0 → 1 trên không
+      return [4 * a * (1 - a) * JUMP_H * modelH, -0.12 * Math.cos(a * Math.PI)]; // lên thì vươn, xuống thì co lại
+    }
+    const b = (u - 0.7) / 0.3; // chạm đất
+    return [0, Math.sin(b * Math.PI * 2) * (1 - b) * 0.22];
   };
   const grabY = modelH; // đỉnh đầu lúc ngồi
   let tilt = 0;
@@ -345,12 +582,14 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     upper.position.y = cur.lift;
     legs.scale.y = cur.legs;
     legs.visible = cur.legs > 0.05;
+    sitFeet.scale.setScalar(Math.max(0.001, 1 - cur.legs));
+    sitFeet.visible = cur.legs < 0.95;
     // Bị kéo: hai chân đạp loạn xạ (ngược pha)
     for (const [i, l] of legs.children.entries()) l.rotation.x = dragging ? Math.sin(t * 24 + i * Math.PI) * 0.45 : 0;
     armL.rotation.z = cur.armL;
     armR.rotation.z = cur.armR;
     head.rotation.set(cur.headPitch, cur.headYaw, cur.headTilt);
-    head.position.y = 2.05 + (pose === "sleep" ? -0.12 : 0);
+    head.position.y = 1.96 + (pose === "sleep" ? -0.12 : 0);
     for (const e of eyes) e.scale.y = 1.2 * cur.eyes;
     const br = Math.sin(t * (pose === "sleep" ? 1.6 : 2.4));
     breath.scale.set(1 + br * 0.012, 1 - br * 0.012, 1);
@@ -365,7 +604,9 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     root.position.y = -grabY;
     pivot.rotation.z = -tilt;
     // Tiếp đất: bẹp / vươn quanh gốc root (giữa hai chân) nên chân vẫn chạm đất
-    squash = landSquash(now);
+    const [hop, jumpSquash] = jumpState(now);
+    root.position.y += hop;
+    squash = landSquash(now) + jumpSquash;
     root.scale.set(1 + squash * 0.55, 1 - squash, 1 + squash * 0.55);
     placeShadow();
 
@@ -401,6 +642,16 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     land() {
       landAt = performance.now() + 110;
     },
+    jump() {
+      jumpAt = performance.now();
+    },
+    setAccessories(a) {
+      collarAll.visible = a.collar;
+      collarMat.color.set(a.collarColor);
+      for (const [k, g] of Object.entries(hats)) g.visible = k === a.hat;
+      hatMat.color.set(a.hatColor);
+      hatBandMat.color.set(a.hatColor).multiplyScalar(0.72);
+    },
     resize(scale = 1) {
       if (!canvas.clientWidth || !canvas.clientHeight) return; // đang ẩn
       renderer.setPixelRatio(Math.min(4, devicePixelRatio * scale));
@@ -413,6 +664,7 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
       furMat.color.set(c.fur);
       earMat.color.set(c.ear);
       outlineMat.color.set(c.line);
+      stripeMat.color.set(c.fur).lerp(new Color(0xffffff), 0.62);
     },
     stats: () => ({ fps: Math.round(fps), frameMs: Math.round(frameMs * 100) / 100, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     dispose() {

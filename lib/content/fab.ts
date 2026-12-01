@@ -47,9 +47,9 @@ export function droppedFab(settings: Settings, pos: { right: number; bottom: num
 }
 
 /** Hình nút nổi: một con thú cưng, hoặc nút tròn icon sổ. */
-export type PetKind = "cat" | "dog" | "dragon";
+export type PetKind = "cat" | "dog" | "dragon" | "buffalo" | "horse";
 export type FabIcon = PetKind | "book";
-export const PET_KINDS: PetKind[] = ["cat", "dog", "dragon"];
+export const PET_KINDS: PetKind[] = ["cat", "dog", "dragon", "buffalo", "horse"];
 
 /** Hình nút nổi đang chọn (cài đặt cũ "fabPet: false" = nút tròn). */
 export const fabIconOf = (s: Settings): FabIcon =>
@@ -127,8 +127,8 @@ const PARTS: Record<PetKind, PetParts> = {
     // Sọc ngang trên bụng
     belly: `<path class="vs-pet-scales" d="M19.6 41.6 h8.8 M18.8 44.4 h10.4 M19.6 47.2 h8.8"/>`,
     head: `
-        <path class="vs-pet-horn" d="M15.4 20.4 C10.6 17.6 7.2 12.6 9.6 6.6 C11 10.6 15.4 13.8 20.4 17.6 Z"/><path class="vs-pet-horn-ridge" d="M12.7 18.5 Q15.1 16.3 17.5 15.4 M10.8 16.3 Q12.9 14.3 15.1 13.5 M9.5 14 Q11.3 12.2 13.1 11.6 M8.9 11.4 Q10.1 10 11.4 9.8"/>
-        <path class="vs-pet-horn" d="M32.6 20.4 C37.4 17.6 40.8 12.6 38.4 6.6 C37 10.6 32.6 13.8 27.6 17.6 Z"/><path class="vs-pet-horn-ridge" d="M35.3 18.5 Q32.9 16.3 30.5 15.4 M37.2 16.3 Q35.1 14.3 32.9 13.5 M38.5 14 Q36.7 12.2 34.9 11.6 M39.1 11.4 Q37.9 10 36.6 9.8"/>
+        <path class="vs-pet-horn" d="M16.2 19.6 C13 17.6 11 14.4 12.4 10.6 C13.5 13.2 16.2 15.2 19.6 17.6 Z"/><path class="vs-pet-horn-ridge" d="M14.6 18.2 Q16.1 16.8 17.6 16.2 M13.4 16.6 Q14.7 15.3 16.1 14.8 M12.5 14.8 Q13.5 13.8 14.5 13.4"/>
+        <path class="vs-pet-horn" d="M31.8 19.6 C35 17.6 37 14.4 35.6 10.6 C34.5 13.2 31.8 15.2 28.4 17.6 Z"/><path class="vs-pet-horn-ridge" d="M33.4 18.2 Q31.9 16.8 30.4 16.2 M34.6 16.6 Q33.3 15.3 31.9 14.8 M35.5 14.8 Q34.5 13.8 33.5 13.4"/>
         <g class="vs-pet-fin vs-pet-fin-l"><path class="vs-pet-ear" d="M14.6 19.2 Q10 14.6 6.4 15.6 Q8 21.4 13.8 25.4 Z"/><path class="vs-pet-pink" d="M13.6 20.4 Q10.6 17.2 8.4 17.2 Q9.6 21 13.2 23.8 Z"/></g>
         <g class="vs-pet-fin vs-pet-fin-r"><path class="vs-pet-ear" d="M33.4 19.2 Q38 14.6 41.6 15.6 Q40 21.4 34.2 25.4 Z"/><path class="vs-pet-pink" d="M34.4 20.4 Q37.4 17.2 39.6 17.2 Q38.4 21 34.8 23.8 Z"/></g>
         <ellipse class="vs-pet-fur" cx="24" cy="26" rx="10.8" ry="9.4"/>
@@ -138,6 +138,48 @@ const PARTS: Record<PetKind, PetParts> = {
         <ellipse cx="25.5" cy="29" rx=".55" ry=".45" class="vs-pet-ink"/>
         <g class="vs-pet-mouth"><path class="vs-pet-stroke" d="M21.6 31.2 q2.4 1.6 4.8 0" stroke-width=".9"/>
         <path d="M25.1 31.6 l.5 1.1 l.6 -1.3 Z" fill="#fff" stroke="#24242c" stroke-width=".3"/></g>${mouthOpen(32.2)}`,
+  },
+  buffalo: {
+    // Đuôi mảnh có chùm lông giọt nước ở chóp
+    tail: `<path d="M31 48.5 C36.5 49.5 40.5 46.5 41 42"/>`,
+    tailTip: `<path class="vs-pet-ear" d="M41 42 C43.2 41 44.2 38.4 42.4 36.2 C40 37.8 39 40.4 41 42 Z"/>`,
+    // Yếm chữ V kép đặc trưng của trâu nước + 2 đốm khoang bất đối xứng nằm gọn trong vùng bụng trắng
+    belly: `
+      <path class="vs-pet-scales" d="M19.8 41.2 Q24 43.8 28.2 41.2 M20.6 43.6 Q24 45.8 27.4 43.6"/>
+      <ellipse class="vs-pet-patch" cx="21.4" cy="46.8" rx="1.6" ry="1.2" transform="rotate(-15 21.4 46.8)"/>
+      <ellipse class="vs-pet-patch" cx="26.4" cy="47.2" rx="1.2" ry=".95" transform="rotate(15 26.4 47.2)"/>`,
+    head: `
+        <path class="vs-pet-horn" d="M15.8 20.6 C8.2 19.6 4.4 14.4 9.2 8.8 C8.8 13.4 12.6 16.2 19.6 17.4 Z"/><path class="vs-pet-horn-ridge" d="M13.2 18.8 Q14 17 15.2 16.4 M10.6 17.6 Q11.4 15.8 12.6 15.2 M8.4 15.6 Q9.6 14.2 10.8 14"/>
+        <path class="vs-pet-horn" d="M32.2 20.6 C39.8 19.6 43.6 14.4 38.8 8.8 C39.2 13.4 35.4 16.2 28.4 17.4 Z"/><path class="vs-pet-horn-ridge" d="M34.8 18.8 Q34 17 32.8 16.4 M37.4 17.6 Q36.6 15.8 35.4 15.2 M39.6 15.6 Q38.4 14.2 37.2 14"/>
+        <g class="vs-pet-b-ear vs-pet-b-ear-l"><ellipse class="vs-pet-ear" cx="12.2" cy="23.2" rx="4.2" ry="2.2" transform="rotate(-14 12.2 23.2)"/><ellipse class="vs-pet-pink" cx="12.2" cy="23.4" rx="2.5" ry="1.1" transform="rotate(-14 12.2 23.4)"/></g>
+        <g class="vs-pet-b-ear vs-pet-b-ear-r"><ellipse class="vs-pet-ear" cx="35.8" cy="23.2" rx="4.2" ry="2.2" transform="rotate(14 35.8 23.2)"/><ellipse class="vs-pet-pink" cx="35.8" cy="23.4" rx="2.5" ry="1.1" transform="rotate(14 35.8 23.4)"/></g>
+        <ellipse class="vs-pet-fur" cx="24" cy="26" rx="11.2" ry="9.4"/>
+        <path class="vs-pet-fur" d="M21.4 17.2 Q22.8 13.8 24.3 15.8 Q25.6 14 26.8 17.2"/>${EYES}
+        <ellipse class="vs-pet-white" cx="24" cy="30.6" rx="6.8" ry="4.2"/>
+        <ellipse cx="21.4" cy="29.4" rx="1.1" ry=".75" transform="rotate(-22 21.4 29.4)" class="vs-pet-ink"/>
+        <ellipse cx="26.6" cy="29.4" rx="1.1" ry=".75" transform="rotate(22 26.6 29.4)" class="vs-pet-ink"/>
+        <path class="vs-pet-ring-line" d="M22.2 30.2 A1.8 1.8 0 1 0 25.8 30.2"/><path class="vs-pet-ring" d="M22.2 30.2 A1.8 1.8 0 1 0 25.8 30.2"/>
+        <path class="vs-pet-stroke vs-pet-mouth" d="M21.8 32.8 q2.2 1.2 4.4 0" stroke-width=".9"/>${mouthOpen(32.8)}`,
+  },
+  horse: {
+    // Đuôi ngựa dày bồng bềnh cùng màu bờm
+    tail: `<path d="M31 48 C36.5 48.2 39.5 45.5 40.5 41.5"/>`,
+    tailTip: `<path class="vs-pet-ear" d="M36.8 47.4 C41.6 47.2 44.8 43.2 44 37.8 C42.4 39.2 41.4 38.2 41.6 35.8 C38.6 38.2 37.2 42.6 36.8 47.4 Z"/>`,
+    // Đốm khoang nhẹ trên bụng trắng (ngựa pinto chibi)
+    belly: `
+      <ellipse class="vs-pet-patch" cx="26.4" cy="43.6" rx="1.6" ry="1.25" transform="rotate(16 26.4 43.6)"/>
+      <ellipse class="vs-pet-patch" cx="21.6" cy="46.6" rx="1.45" ry="1.1" transform="rotate(-14 21.6 46.6)"/>`,
+    head: `
+        <path class="vs-pet-ear" d="M31.4 18.4 C36 18.8 38 22.8 36.4 26.8 C37.6 29 36.4 32.4 33.2 34 L30.6 29 Z"/>
+        <g class="vs-pet-h-ear vs-pet-h-ear-l"><path class="vs-pet-fur" d="M15.6 20.6 L15.4 10.6 L20.6 17.2 Z"/><path class="vs-pet-pink" d="M16.8 18.6 L16.7 13.4 L19.2 17 Z"/></g>
+        <g class="vs-pet-h-ear vs-pet-h-ear-r"><path class="vs-pet-fur" d="M32.4 20.6 L32.6 10.6 L27.4 17.2 Z"/><path class="vs-pet-pink" d="M31.2 18.6 L31.3 13.4 L28.8 17 Z"/></g>
+        <ellipse class="vs-pet-fur" cx="24" cy="26" rx="10.6" ry="9.6"/>
+        <path class="vs-pet-white" d="M22.6 18.8 Q24 17.8 25.4 18.8 L25 27.6 L23 27.6 Z"/>
+        <path class="vs-pet-ear" d="M19.8 17.6 C20.4 12.6 24.4 11.4 27 13.4 C29.4 13.2 30.8 15.6 29.6 18.2 C27.8 17 26.2 18.4 24.6 19.8 C23.6 18.2 21.8 17.4 19.8 17.6 Z"/>${EYES}
+        <ellipse class="vs-pet-white" cx="24" cy="30.6" rx="6.2" ry="4.3"/>
+        <ellipse cx="21.9" cy="29.4" rx=".85" ry=".6" transform="rotate(-20 21.9 29.4)" class="vs-pet-ink"/>
+        <ellipse cx="26.1" cy="29.4" rx=".85" ry=".6" transform="rotate(20 26.1 29.4)" class="vs-pet-ink"/>
+        <path class="vs-pet-stroke vs-pet-mouth" d="M21.8 32.3 q2.2 1.3 4.4 0" stroke-width=".9"/>${mouthOpen(32.5)}`,
   },
 };
 
@@ -189,7 +231,7 @@ function furVars(s: Settings): Record<string, string> {
 // --pet-hat (màu). SVG 2D ẩn / hiện bằng opacity theo các biến này; 3D (lib/pet3d/fab-view.ts) đọc lại từ nút.
 export type PetHat = "none" | "party" | "beanie" | "crown";
 export const PET_HATS: PetHat[] = ["none", "party", "beanie", "crown"];
-export const PET_COLLAR_DEFAULT: Record<PetKind, string> = { cat: "#e5484d", dog: "#3b82f6", dragon: "#e8b931" };
+export const PET_COLLAR_DEFAULT: Record<PetKind, string> = { cat: "#e5484d", dog: "#3b82f6", dragon: "#e8b931", buffalo: "#22c55e", horse: "#d97706" };
 export const PET_HAT_DEFAULT: Record<Exclude<PetHat, "none">, string> = { party: "#ec4899", beanie: "#3b82f6", crown: "#f2c94c" };
 /** Màu gợi ý cho vòng cổ / mũ trong Cài đặt. */
 export const ACCESSORY_COLORS = ["#e5484d", "#f59e0b", "#f2c94c", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#f5f5f5"] as const;
@@ -230,14 +272,18 @@ const HATS = `
           <circle class="vs-pet-hat-gem2" cx="20.6" cy="17.2" r=".7"/>
           <circle class="vs-pet-hat-gem2" cx="27.4" cy="17.2" r=".7"/>
         </g>`;
-/** Vòng cổ 2D: dải cong dưới cằm + mặt dây theo con (mèo chuông, chó thẻ tên, rồng đá đỏ), hiện theo --pet-collar-show. */
+/** Vòng cổ 2D: dải cong dưới cằm + mặt dây theo con (mèo chuông, chó thẻ tên, rồng đá đỏ, trâu mõ vàng, ngựa móng ngựa), hiện theo --pet-collar-show. */
 function collarSvg(kind: PetKind) {
   const charm =
     kind === "cat"
       ? `<circle class="vs-pet-charm" cx="24" cy="38.2" r="1.7"/><path class="vs-pet-stroke" d="M23 38.7 h2" stroke-width=".5"/>`
       : kind === "dog"
         ? `<circle class="vs-pet-charm" cx="24" cy="38.6" r="1.9"/>`
-        : `<path class="vs-pet-charm-gem" d="M24 36.4 L25.5 37.9 L24 39.6 L22.5 37.9 Z"/>`;
+        : kind === "dragon"
+          ? `<path class="vs-pet-charm-gem" d="M24 36.4 L25.5 37.9 L24 39.6 L22.5 37.9 Z"/>`
+          : kind === "buffalo"
+            ? `<path class="vs-pet-charm" d="M22.6 36.8 h2.8 l.7 2.8 h-4.2 Z"/><circle cx="24" cy="39.8" r=".65" class="vs-pet-ink"/>`
+            : `<path class="vs-pet-ring-line" d="M22.5 37.1 v1.5 a1.5 1.5 0 0 0 3 0 v-1.5"/><path class="vs-pet-ring" d="M22.5 37.1 v1.5 a1.5 1.5 0 0 0 3 0 v-1.5"/>`;
   return `
       <g class="vs-pet-collar">
         <path class="vs-pet-collar-line" d="M16.2 33.4 Q24 39.2 31.8 33.4"/>

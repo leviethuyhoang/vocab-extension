@@ -38,7 +38,7 @@ import {
   type Object3D,
 } from "three";
 
-export type Pet3DKind = "cat" | "dog" | "dragon";
+export type Pet3DKind = "cat" | "dog" | "dragon" | "buffalo" | "horse";
 /** drag / hop chỉ có ở bản GLB (bản dựng bằng code coi như đứng / báo). */
 export type Pet3DPose = "sit" | "stand" | "wave" | "sleep" | "alert" | "drag" | "hop";
 export interface Pet3DColors {
@@ -195,7 +195,7 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   breath.add(at(part(sphere(0.46), whiteMat, false), 0, 0.67, 0.46, 1, 1.08, 0.5));
   // ---------- Vòng cổ: vòng tròn ôm cổ (chỗ thân nối đầu), hơi chúc ra trước; mèo: chuông, chó: thẻ tên, rồng: vòng vàng ----------
   // Trang sức (vòng cổ, mũ) bật / tắt và đổi màu qua setAccessories; mặc định chỉ có vòng cổ.
-  const collarMat = toon(kind === "cat" ? 0xe5484d : kind === "dog" ? 0x3b82f6 : 0xe8b931);
+  const collarMat = toon(kind === "cat" ? 0xe5484d : kind === "dog" ? 0x3b82f6 : kind === "dragon" ? 0xe8b931 : kind === "buffalo" ? 0x22c55e : 0xd97706);
   const collarAll = new Group();
   breath.add(collarAll);
   const collar = new Group();
@@ -218,9 +218,20 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     tag.rotation.x = Math.PI / 2 - 0.25;
     tag.position.set(charmAt.x, charmAt.y - 0.13, charmAt.z + 0.1);
     collarAll.add(tag);
-  } else {
+  } else if (kind === "dragon") {
     // Viên đá tròn đỏ trên vòng vàng
     collarAll.add(at(part(sphere(0.09, 12), toon(0xd64545)), charmAt.x, charmAt.y - 0.02, charmAt.z + 0.06, 1, 1, 0.6));
+  } else if (kind === "buffalo") {
+    // Mõ trâu vàng hình thang + quả lắc nhỏ dưới đáy
+    const bell = at(part(new CylinderGeometry(0.08, 0.13, 0.18, 12), goldMat), charmAt.x, charmAt.y - 0.12, charmAt.z + 0.1, 1.1, 1, 0.65);
+    bell.add(at(part(sphere(0.035, 8), inkMat, false), 0, -0.1, 0));
+    collarAll.add(bell);
+  } else {
+    // Móng ngựa vàng hình chữ U
+    const shoe = part(new TorusGeometry(0.1, 0.028, 8, 20, Math.PI * 1.3), goldMat);
+    shoe.position.set(charmAt.x, charmAt.y - 0.11, charmAt.z + 0.1);
+    shoe.rotation.set(0.2, 0, Math.PI * 0.85);
+    collarAll.add(shoe);
   }
   /** Điểm chính giữa phía trước của vòng cổ (toạ độ trong breath). */
   function onCollar() {
@@ -245,6 +256,43 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
       disposables.push(geo);
       breath.add(new Mesh(geo, stripeMat));
     }
+  } else if (kind === "buffalo") {
+    // Trâu: 2 dải yếm chữ V đặc trưng ở ngực (trâu nước) + 2 đốm khoang bất đối xứng + rốn nhỏ
+    for (const [topB, dip, w] of [[0.58, 0.24, 0.64], [0.3, 0.2, 0.54]] as const) {
+      const pts = Array.from({ length: 9 }, (_, i) => {
+        const u = (i - 4) / 4; // -1 .. 1
+        return onBelly(w * u, topB - dip * (1 - Math.abs(u) * 0.85));
+      });
+      const geo = new TubeGeometry(new CatmullRomCurve3(pts), 24, 0.026, 6);
+      disposables.push(geo);
+      breath.add(new Mesh(geo, stripeMat));
+    }
+    for (const [a, b, r, sx, sy, ry] of [
+      [-0.46, -0.18, 0.11, 1.35, 1, -0.52],
+      [0.44, -0.38, 0.085, 1.1, 0.85, 0.48],
+    ] as const) {
+      const spot = at(part(sphere(r, 16), earMat, false), 0, 0, 0, sx, sy, 0.35);
+      spot.position.copy(onBelly(a, b, 0));
+      spot.rotation.y = ry;
+      breath.add(spot);
+    }
+    const navel = at(part(sphere(0.035, 10), stripeMat, false), 0, 0, 0, 1, 0.7, 0.5);
+    navel.position.copy(onBelly(0, -0.32, 0.004));
+    breath.add(navel);
+  } else if (kind === "horse") {
+    // Ngựa: 2 đốm khoang nhẹ trên bụng trắng + rốn nhỏ
+    for (const [a, b, r, sx, sy, ry] of [
+      [0.42, 0.2, 0.105, 1.25, 0.95, 0.5],
+      [-0.4, -0.22, 0.095, 1.2, 0.9, -0.46],
+    ] as const) {
+      const spot = at(part(sphere(r, 16), earMat, false), 0, 0, 0, sx, sy, 0.35);
+      spot.position.copy(onBelly(a, b, 0));
+      spot.rotation.y = ry;
+      breath.add(spot);
+    }
+    const navel = at(part(sphere(0.035, 10), stripeMat, false), 0, 0, 0, 1, 0.7, 0.5);
+    navel.position.copy(onBelly(0, -0.35, 0.004));
+    breath.add(navel);
   } else {
     // Mèo / chó: chỏm lông xù ở ngực (ba búp trắng nhô lên mép trên mảng bụng)
     // (chó đeo thẻ tên giữa ngực nên chỉ có hai búp hai bên)
@@ -306,12 +354,32 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     kind === "dog"
       ? new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(0.25, 0.25, -0.35), new Vector3(0.3, 0.75, -0.45)])
       : new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(0.6, 0.05, -0.4), new Vector3(0.95, 0.55, -0.35), new Vector3(0.8, 1.05, -0.2)]);
-  tail.add(part(new TubeGeometry(tailCurve, 24, kind === "dragon" ? 0.14 : 0.11, 10), furMat));
+  tail.add(part(new TubeGeometry(tailCurve, 24, kind === "dragon" ? 0.14 : kind === "buffalo" ? 0.055 : kind === "horse" ? 0.13 : 0.11, 10), kind === "horse" ? earMat : furMat));
   if (kind === "dragon") {
     const tip = part(new ConeGeometry(0.2, 0.35, 4), hornMat);
     tip.position.copy(tailCurve.getPoint(1));
     tip.rotation.z = -0.3;
     tail.add(tip);
+  } else if (kind === "buffalo") {
+    // Chùm lông giọt nước ở chóp đuôi trâu
+    const tuft = part(sphere(0.14, 12), earMat);
+    tuft.scale.set(0.85, 1.35, 0.85);
+    tuft.position.copy(tailCurve.getPoint(1)).add(new Vector3(0.02, 0.07, 0));
+    tuft.rotation.z = 0.25;
+    tail.add(tuft);
+  } else if (kind === "horse") {
+    // Chùm đuôi ngựa dày bồng bềnh cùng màu bờm
+    const end = tailCurve.getPoint(1);
+    const mid = tailCurve.getPoint(0.68);
+    const plume1 = part(sphere(0.2, 14), earMat);
+    plume1.scale.set(0.95, 1.55, 0.95);
+    plume1.position.copy(end).add(new Vector3(0.04, 0.06, -0.02));
+    plume1.rotation.z = 0.28;
+    const plume2 = part(sphere(0.17, 14), earMat);
+    plume2.scale.set(0.9, 1.4, 0.9);
+    plume2.position.copy(mid).add(new Vector3(0.12, 0.08, -0.06));
+    plume2.rotation.z = -0.25;
+    tail.add(plume1, plume2);
   }
   breath.add(tail);
 
@@ -417,25 +485,50 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     hats.crown = g;
   }
   // (gắn vào đầu sau khi đo chiều cao mô hình modelH, để mũ không làm khung hình co lại)
-  head.add(at(part(sphere(0.38), whiteMat, false), 0, -0.24, 0.66, 1.25, 0.85, 0.6));
-  head.add(at(part(sphere(0.08, 12), kind === "dog" || kind === "dragon" ? inkMat : pinkMat, false), 0, -0.1, 0.9, 1.2, 0.85, 1));
+  head.add(at(part(sphere(0.38), whiteMat, false), 0, -0.24, 0.66, kind === "buffalo" ? 1.45 : kind === "horse" ? 1.28 : 1.25, kind === "horse" ? 0.88 : 0.85, kind === "horse" ? 0.74 : 0.6));
+  if (kind === "buffalo") {
+    // Trâu: 2 lỗ mũi bầu dục nghiêng + khoen mũi vàng treo dưới giữa mũi
+    for (const s of [-1, 1]) {
+      const nostril = at(part(sphere(0.065, 12), inkMat, false), s * 0.19, -0.14, 0.88, 1.2, 0.8, 0.6);
+      nostril.rotation.z = s * -0.35;
+      head.add(nostril);
+    }
+    const noseRing = part(new TorusGeometry(0.1, 0.024, 8, 24), goldMat);
+    noseRing.position.set(0, -0.25, 0.91);
+    noseRing.rotation.x = 0.25;
+    head.add(noseRing);
+  } else if (kind === "horse") {
+    // Ngựa: 2 lỗ mũi nhỏ nghiêng + vệt trắng dọc sống mũi (blaze)
+    for (const s of [-1, 1]) {
+      const nostril = at(part(sphere(0.055, 12), inkMat, false), s * 0.15, -0.14, 0.93, 1.15, 0.78, 0.55);
+      nostril.rotation.z = s * -0.3;
+      head.add(nostril);
+    }
+    const blaze = at(part(sphere(0.16, 14), whiteMat, false), 0, 0.24, 0.77, 0.65, 1.9, 0.3);
+    blaze.rotation.x = -0.26;
+    head.add(blaze);
+  } else {
+    head.add(at(part(sphere(0.08, 12), kind === "dog" || kind === "dragon" ? inkMat : pinkMat, false), 0, -0.1, 0.9, 1.2, 0.85, 1));
+  }
   for (const s of [-1, 1]) head.add(at(part(sphere(0.13, 12), pinkMat, false), s * 0.55, -0.22, 0.6, 1.2, 0.7, 0.4));
   // Miệng: nét mực trên mõm, bám theo mặt cong của mõm (elip tâm (0, -0.24, 0.66), bán trục 0.475 / 0.32 / 0.228).
-  // Mèo / chó: chữ "w" dưới mũi (như bản 2D); rồng: một đường cười. Khi nói thì há miệng (lưỡi hồng) mấp máy.
+  // Mèo / chó: chữ "w" dưới mũi (như bản 2D); rồng / trâu / ngựa: một đường cười. Khi nói thì há miệng (lưỡi hồng) mấp máy.
   const onMuzzle = (x: number, y: number) => {
-    const u = x / 0.475;
+    const u = x / (kind === "buffalo" ? 0.55 : 0.475);
     const v = (y + 0.24) / 0.32;
-    return new Vector3(x, y, 0.66 + 0.228 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) + 0.012);
+    const rz = kind === "horse" ? 0.28 : 0.228;
+    return new Vector3(x, y, 0.66 + rz * Math.sqrt(Math.max(0, 1 - u * u - v * v)) + 0.012);
   };
   const mouthLine = (pts: Vector3[]) => {
     const geo = new TubeGeometry(new CatmullRomCurve3(pts), 20, 0.02, 6);
     disposables.push(geo);
     head.add(new Mesh(geo, inkMat));
   };
-  if (kind === "dragon") {
+  if (kind === "dragon" || kind === "buffalo" || kind === "horse") {
+    const baseY = kind === "buffalo" ? -0.3 : -0.24;
     mouthLine(Array.from({ length: 9 }, (_, i) => {
       const x = -0.2 + (0.4 * i) / 8;
-      return onMuzzle(x, -0.2 - 0.07 * Math.cos((x / 0.2) * (Math.PI / 2)));
+      return onMuzzle(x, baseY - 0.06 * Math.cos((x / 0.2) * (Math.PI / 2)));
     }));
   } else {
     mouthLine([onMuzzle(0, -0.15), onMuzzle(0, -0.2)]); // nhân trung (từ mũi xuống)
@@ -476,15 +569,26 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
       g.position.set(s * 0.88, 0.05, 0);
       g.rotation.z = s * 0.3;
       g.add(at(part(sphere(0.3), earMat), 0, -0.25, 0, 0.75, 1.5, 0.45));
-    } else {
-      // Sừng to, thon, cong nhẹ ra sau và hơi chĩa ra ngoài
-      g.position.set(s * 0.4, 0.7, -0.08);
+    } else if (kind === "dragon") {
+      // Sừng rồng: nhỏ gọn, cong nhẹ ra sau và hơi chĩa ra ngoài
+      g.position.set(s * 0.38, 0.68, -0.06);
       g.rotation.z = s * -0.12;
-      g.add(taper([new Vector3(0, 0, 0), new Vector3(s * 0.08, 0.38, -0.06), new Vector3(s * 0.26, 0.7, -0.18), new Vector3(s * 0.48, 0.86, -0.34)], 0.24, 0.03, hornMat));
+      g.add(taper([new Vector3(0, 0, 0), new Vector3(s * 0.05, 0.24, -0.04), new Vector3(s * 0.17, 0.44, -0.11), new Vector3(s * 0.3, 0.54, -0.2)], 0.15, 0.025, hornMat));
+    } else if (kind === "buffalo") {
+      // Sừng trâu: mọc rộng sang hai bên rồi uốn cong lên và hơi chụm vào (hình trăng khuyết)
+      g.position.set(s * 0.48, 0.56, -0.02);
+      g.add(taper([new Vector3(0, 0, 0), new Vector3(s * 0.46, 0.06, 0.04), new Vector3(s * 0.76, 0.34, 0.1), new Vector3(s * 0.58, 0.72, 0.16)], 0.2, 0.035, hornMat));
+    } else {
+      // Tai ngựa: thon, nhọn dựng đứng hơn tai mèo, lòng tai hồng
+      g.position.set(s * 0.44, 0.82, 0.02);
+      g.rotation.z = s * -0.2;
+      g.add(at(part(new ConeGeometry(0.24, 0.74, 16), furMat), 0, 0, 0, 0.9, 1, 0.65));
+      g.add(at(part(new ConeGeometry(0.13, 0.45, 12), pinkMat, false), 0, -0.05, 0.1, 0.9, 1, 0.4));
     }
     head.add(g);
     ears.push(g);
   }
+  const buffaloEars: Group[] = [];
   if (kind === "dragon") {
     head.add(at(part(new ConeGeometry(0.12, 0.3, 8), furMat), 0, 0.78, 0.05));
     // Tai vây hai bên đầu (dưới sừng): nón dẹt chĩa ra ngoài, hơi vểnh lên, lòng tai hồng
@@ -495,6 +599,43 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
       fin.add(at(part(new ConeGeometry(0.24, 0.62, 16), earMat), 0, 0.28, 0, 1, 1, 0.32));
       fin.add(at(part(new ConeGeometry(0.15, 0.4, 12), pinkMat, false), 0, 0.24, 0.05, 1, 1, 0.25));
       head.add(fin);
+    }
+  } else if (kind === "buffalo") {
+    // Chỏm lông nhỏ trên đỉnh trán giữa hai sừng
+    const tuft1 = at(part(new ConeGeometry(0.14, 0.32, 10), furMat), -0.08, 0.82, 0.12);
+    tuft1.rotation.z = 0.2;
+    const tuft2 = at(part(new ConeGeometry(0.11, 0.26, 10), furMat), 0.1, 0.8, 0.12);
+    tuft2.rotation.z = -0.25;
+    head.add(tuft1, tuft2);
+    // Đôi tai trâu bầu dục nằm ngang dưới gốc sừng, lòng tai hồng
+    for (const s of [-1, 1]) {
+      const ear = new Group();
+      ear.position.set(s * 0.86, 0.16, -0.02);
+      ear.rotation.z = s * -0.18;
+      ear.add(at(part(sphere(0.26, 16), earMat), s * 0.2, 0, 0, 1.45, 0.72, 0.42));
+      ear.add(at(part(sphere(0.16, 12), pinkMat, false), s * 0.2, -0.02, 0.08, 1.3, 0.55, 0.25));
+      head.add(ear);
+      buffaloEars.push(ear);
+    }
+  } else if (kind === "horse") {
+    // Bờm mái rủ nhẹ trên trán + dải bờm dày chạy dọc đỉnh đầu ra sau gáy (màu earMat)
+    for (const [x, y, z, rx, rz, sx, sy, sz] of [
+      [0.02, 0.82, 0.36, 0.35, -0.22, 0.95, 1.15, 0.85],
+      [-0.14, 0.78, 0.44, 0.5, 0.25, 0.75, 1.05, 0.75],
+      [0.2, 0.76, 0.38, 0.42, -0.45, 0.75, 1, 0.75],
+    ] as const) {
+      const lock = at(part(sphere(0.22, 14), earMat), x, y, z, sx, sy, sz);
+      lock.rotation.set(rx, 0, rz);
+      head.add(lock);
+    }
+    for (const [y, z, r] of [
+      [0.78, -0.05, 0.26],
+      [0.62, -0.44, 0.27],
+      [0.32, -0.68, 0.28],
+      [-0.04, -0.78, 0.27],
+      [-0.38, -0.74, 0.24],
+    ] as const) {
+      head.add(at(part(sphere(r, 14), earMat), 0, y, z, 0.75, 1.15, 1.1));
     }
   }
 
@@ -644,6 +785,7 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     tail.rotation.y = pose === "sleep" ? 0 : wag;
     for (const [i, w] of wings.entries()) w.rotation.y = (i ? -1 : 1) * (Math.sin(t * (pose === "wave" || pose === "alert" ? 14 : 3)) * 0.35 + 0.2) * cur.wing;
     if (kind === "dog") for (const [i, g] of ears.entries()) g.rotation.z = (i ? 1 : -1) * (0.3 + (pose === "alert" ? -0.4 : 0));
+    if (kind === "buffalo") for (const [i, g] of buffaloEars.entries()) g.rotation.z = (i ? 1 : -1) * (-0.18 + (pose === "alert" || dragging ? 0.28 : pose === "sleep" ? -0.22 : 0));
 
     // Bị kéo: nhấc lên treo ở đỉnh đầu; đung đưa quanh đỉnh đầu
     lift += ((dragging ? 1 : 0) - lift) * (1 - Math.exp(-12 * dt));

@@ -164,6 +164,81 @@
 .vs-pet[data-pose="sleep"] .vs-pet-fin-r {
   transform: rotate(18deg);
 }
+/* Tai trâu nằm ngang: vểnh nhẹ khi báo / bị kéo, cụp khi ngủ; khoen mũi vàng. */
+.vs-pet-b-ear {
+  transition: transform 0.3s;
+}
+.vs-pet-b-ear-l {
+  transform-origin: 15px 23.2px;
+}
+.vs-pet-b-ear-r {
+  transform-origin: 33px 23.2px;
+}
+.vs-pet[data-pose="alert"] .vs-pet-b-ear-l,
+.vs-fab[data-dragging] .vs-pet-b-ear-l {
+  transform: rotate(16deg);
+}
+.vs-pet[data-pose="alert"] .vs-pet-b-ear-r,
+.vs-fab[data-dragging] .vs-pet-b-ear-r {
+  transform: rotate(-16deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-b-ear-l {
+  transform: rotate(-16deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-b-ear-r {
+  transform: rotate(16deg);
+}
+.vs-pet-ring-line,
+.vs-pet-ring {
+  fill: none;
+  stroke-linecap: round;
+}
+.vs-pet-ring-line {
+  stroke: var(--pet-line);
+  stroke-width: 1.5;
+}
+.vs-pet-ring {
+  stroke: #f2c94c;
+  stroke-width: 0.85;
+}
+/* Đuôi trâu mảnh hơn mèo / rồng; yếm chữ V trên bụng rõ nét hơn */
+.vs-pet[data-pet="buffalo"] .vs-pet-tail-line {
+  stroke-width: 3.4;
+}
+.vs-pet[data-pet="buffalo"] .vs-pet-tail-fill {
+  stroke-width: 1.8;
+}
+.vs-pet[data-pet="buffalo"] .vs-pet-scales {
+  stroke: color-mix(in srgb, var(--pet-fur) 50%, #fff);
+  stroke-width: 1.15;
+}
+/* Ngựa: tai nhọn dựng đứng (vểnh khi báo, cụp khi ngủ), đuôi cùng màu bờm */
+.vs-pet-h-ear {
+  transition: transform 0.3s;
+}
+.vs-pet-h-ear-l {
+  transform-origin: 18px 19px;
+}
+.vs-pet-h-ear-r {
+  transform-origin: 30px 19px;
+}
+.vs-pet[data-pose="alert"] .vs-pet-h-ear-l,
+.vs-fab[data-dragging] .vs-pet-h-ear-l {
+  transform: rotate(10deg);
+}
+.vs-pet[data-pose="alert"] .vs-pet-h-ear-r,
+.vs-fab[data-dragging] .vs-pet-h-ear-r {
+  transform: rotate(-10deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-h-ear-l {
+  transform: rotate(-16deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-h-ear-r {
+  transform: rotate(16deg);
+}
+.vs-pet[data-pet="horse"] .vs-pet-tail-fill {
+  stroke: var(--pet-ear);
+}
 /* Tai chó cụp: lắc nhẹ khi vui, dựng lên khi báo. */
 .vs-pet[data-pet="dog"] .vs-pet-ear-l {
   transform-origin: 15px 18px;

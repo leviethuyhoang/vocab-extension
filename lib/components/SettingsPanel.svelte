@@ -604,6 +604,8 @@
             { value: "cat", label: $t("settings.fabIconCat") },
             { value: "dog", label: $t("settings.fabIconDog") },
             { value: "dragon", label: $t("settings.fabIconDragon") },
+            { value: "buffalo", label: $t("settings.fabIconBuffalo") },
+            { value: "horse", label: $t("settings.fabIconHorse") },
           ]}
           onchange={(v) => updateSettings({ fabIcon: v as FabIcon })}
         /></div>

@@ -49,6 +49,8 @@
     { value: "cat", label: "Chú mèo" },
     { value: "dog", label: "Chú chó" },
     { value: "dragon", label: "Chú rồng" },
+    { value: "buffalo", label: "Chú trâu" },
+    { value: "horse", label: "Chú ngựa" },
   ];
   const SWATCHES: [string, string][] = [...Object.entries(PET_COLORS), ["accent", "var(--brand)"]];
   const COLOR_NAMES: Record<string, string> = { black: "Đen trắng", orange: "Cam", tan: "Vàng nâu", gray: "Xám", accent: "Theo màu nhấn" };
@@ -404,7 +406,7 @@
           {#if glbInfo}
             Mô hình GLB thật: kéo con vật trong khung bằng chuột để thử điểm nắm (GrabPoint). Các nút tư thế, Nói, Nhắc ngay điều khiển cả bản 3D.
           {:else}
-            Mô hình dựng bằng code (khối cơ bản + tô kiểu hoạt hình). Đặt cat.glb / dog.glb / dragon.glb vào public/pets rồi build lại để dùng mô hình thật.
+            Mô hình dựng bằng code (khối cơ bản + tô kiểu hoạt hình). Đặt cat.glb / dog.glb / dragon.glb / buffalo.glb / horse.glb vào public/pets rồi build lại để dùng mô hình thật.
           {/if}
         </p>
       {:else}

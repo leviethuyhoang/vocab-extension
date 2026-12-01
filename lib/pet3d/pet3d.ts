@@ -420,6 +420,38 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
   head.add(at(part(sphere(0.38), whiteMat, false), 0, -0.24, 0.66, 1.25, 0.85, 0.6));
   head.add(at(part(sphere(0.08, 12), kind === "dog" || kind === "dragon" ? inkMat : pinkMat, false), 0, -0.1, 0.9, 1.2, 0.85, 1));
   for (const s of [-1, 1]) head.add(at(part(sphere(0.13, 12), pinkMat, false), s * 0.55, -0.22, 0.6, 1.2, 0.7, 0.4));
+  // Miệng: nét mực trên mõm, bám theo mặt cong của mõm (elip tâm (0, -0.24, 0.66), bán trục 0.475 / 0.32 / 0.228).
+  // Mèo / chó: chữ "w" dưới mũi (như bản 2D); rồng: một đường cười. Khi nói thì há miệng (lưỡi hồng) mấp máy.
+  const onMuzzle = (x: number, y: number) => {
+    const u = x / 0.475;
+    const v = (y + 0.24) / 0.32;
+    return new Vector3(x, y, 0.66 + 0.228 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) + 0.012);
+  };
+  const mouthLine = (pts: Vector3[]) => {
+    const geo = new TubeGeometry(new CatmullRomCurve3(pts), 20, 0.02, 6);
+    disposables.push(geo);
+    head.add(new Mesh(geo, inkMat));
+  };
+  if (kind === "dragon") {
+    mouthLine(Array.from({ length: 9 }, (_, i) => {
+      const x = -0.2 + (0.4 * i) / 8;
+      return onMuzzle(x, -0.2 - 0.07 * Math.cos((x / 0.2) * (Math.PI / 2)));
+    }));
+  } else {
+    mouthLine([onMuzzle(0, -0.15), onMuzzle(0, -0.2)]); // nhân trung (từ mũi xuống)
+    for (const side of [-1, 1])
+      mouthLine(Array.from({ length: 7 }, (_, i) => {
+        const x = (side * 0.15 * i) / 6;
+        return onMuzzle(x, -0.2 - 0.05 * Math.sin((Math.abs(x) / 0.15) * Math.PI));
+      }));
+  }
+  const mouthOpen = new Group();
+  mouthOpen.position.copy(onMuzzle(0, -0.3)).setZ(onMuzzle(0, -0.3).z - 0.03);
+  mouthOpen.add(at(part(sphere(0.13, 16), inkMat, false), 0, 0, 0, 1.15, 1, 0.45));
+  mouthOpen.add(at(part(sphere(0.085, 12), pinkMat, false), 0, -0.05, 0.04, 1.1, 0.7, 0.4));
+  mouthOpen.scale.y = 0.01;
+  mouthOpen.visible = false;
+  head.add(mouthOpen);
   // Mắt (co dọc khi chớp / nhắm)
   // Mắt: lòng trắng + con ngươi (lông tối vẫn thấy rõ), co dọc khi chớp / nhắm
   const eyes: Mesh[] = [];
@@ -453,7 +485,18 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
     head.add(g);
     ears.push(g);
   }
-  if (kind === "dragon") head.add(at(part(new ConeGeometry(0.12, 0.3, 8), furMat), 0, 0.78, 0.05));
+  if (kind === "dragon") {
+    head.add(at(part(new ConeGeometry(0.12, 0.3, 8), furMat), 0, 0.78, 0.05));
+    // Tai vây hai bên đầu (dưới sừng): nón dẹt chĩa ra ngoài, hơi vểnh lên, lòng tai hồng
+    for (const s of [-1, 1]) {
+      const fin = new Group();
+      fin.position.set(s * 0.78, 0.3, -0.04);
+      fin.rotation.set(0, s * -0.25, s * -0.95);
+      fin.add(at(part(new ConeGeometry(0.24, 0.62, 16), earMat), 0, 0.28, 0, 1, 1, 0.32));
+      fin.add(at(part(new ConeGeometry(0.15, 0.4, 12), pinkMat, false), 0, 0.24, 0.05, 1, 1, 0.25));
+      head.add(fin);
+    }
+  }
 
   // Máy quay theo chiều cao thật của mô hình (tư thế ngồi, cả tai / sừng); điểm nắm ở đỉnh đầu
   const modelH = new Box3().setFromObject(root).max.y;
@@ -576,6 +619,10 @@ export function createPet3D(canvas: HTMLCanvasElement, kind: Pet3DKind, colors: 
       if (now > blinkAt + 140) blinkAt = now + 2500 + Math.random() * 3000;
     }
     ease("eyes", eyesT, dt, 25);
+    // Há miệng: mấp máy khi nói; bị kéo thì há to kêu "á!" (rung nhẹ)
+    const open = dragging ? 1.1 + 0.12 * Math.sin(t * 20) : talking ? 0.35 + 0.65 * Math.abs(Math.sin(t * 9)) : 0;
+    mouthOpen.scale.y += (Math.max(0.01, open) - mouthOpen.scale.y) * Math.min(1, dt * 20);
+    mouthOpen.visible = mouthOpen.scale.y > 0.05;
     ease("wing", pose === "sleep" ? 0 : 1, dt);
 
     // Áp vào mô hình

@@ -92,7 +92,7 @@
   transform-origin: 50% calc(100% - 4px - var(--pet3d-pad));
   pointer-events: none;
 }
-/* Lớp hiệu ứng 2D chồng lên canvas 3D (cùng vị trí, cỡ như .vs-pet): "zzz" khi ngủ. */
+/* Lớp hiệu ứng 2D chồng lên canvas 3D (cùng vị trí, cỡ như .vs-pet): "zzz" khi ngủ, "!" khi báo / nhắc ôn tập. */
 .vs-pet-fx {
   position: absolute;
   left: calc(50% - 24px);
@@ -109,6 +109,10 @@
 }
 .vs-pet-fx[data-pose="sleep"] .vs-pet-z {
   animation: vs-pet-z 2.4s ease-out infinite;
+}
+.vs-pet-fx[data-pose="alert"] .vs-pet-alert {
+  opacity: 1;
+  animation: vs-pet-hop 0.6s ease-in-out infinite;
 }
 .vs-pet-fx .vs-pet-z:nth-child(2) {
   font-size: 8px;
@@ -135,6 +139,30 @@
   fill: #ff7b9c;
   opacity: 0;
   transition: opacity 0.2s;
+}
+/* Tai vây của rồng: vểnh lên khi báo / bị kéo, cụp xuống khi ngủ. */
+.vs-pet-fin {
+  transition: transform 0.3s;
+}
+.vs-pet-fin-l {
+  transform-origin: 14px 22.4px;
+}
+.vs-pet-fin-r {
+  transform-origin: 34px 22.4px;
+}
+.vs-pet[data-pose="alert"] .vs-pet-fin-l,
+.vs-fab[data-dragging] .vs-pet-fin-l {
+  transform: rotate(14deg);
+}
+.vs-pet[data-pose="alert"] .vs-pet-fin-r,
+.vs-fab[data-dragging] .vs-pet-fin-r {
+  transform: rotate(-14deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-fin-l {
+  transform: rotate(-18deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-fin-r {
+  transform: rotate(18deg);
 }
 /* Tai chó cụp: lắc nhẹ khi vui, dựng lên khi báo. */
 .vs-pet[data-pet="dog"] .vs-pet-ear-l {
@@ -206,11 +234,20 @@
 .vs-pet-head {
   transform-origin: 24px 35px;
 }
+/* Tay thon ở vai, to dần xuống bàn tay, nằm sát hai bên thân (nghiêng ra ngoài 6° sẵn trong SVG) */
 .vs-pet-arm-l {
-  transform-origin: 18.8px 39px;
+  transform-origin: 17.4px 40.5px;
 }
 .vs-pet-arm-r {
-  transform-origin: 29.2px 39px;
+  transform-origin: 30.6px 40.5px;
+}
+/* Vai: miếng màu lông không viền che nét viền đầu tay, để tay như mọc liền từ thân */
+.vs-pet-joint {
+  fill: var(--pet-fur);
+}
+/* Bàn chân sau khi ngồi / ngủ; đứng thì thay bằng hai chân (.vs-pet-legs) */
+.vs-pet-feet {
+  transition: opacity 0.2s;
 }
 .vs-pet-eyes {
   transform-box: fill-box;
@@ -255,6 +292,12 @@
 .vs-pet[data-talking] .vs-pet-legs,
 .vs-fab[data-dragging] .vs-pet-legs {
   opacity: 1;
+}
+.vs-pet[data-pose="stand"] .vs-pet-feet,
+.vs-pet[data-pose="alert"] .vs-pet-feet,
+.vs-pet[data-talking] .vs-pet-feet,
+.vs-fab[data-dragging] .vs-pet-feet {
+  opacity: 0;
 }
 .vs-pet[data-pose="stand"] .vs-pet-shadow,
 .vs-pet[data-pose="alert"] .vs-pet-shadow,
@@ -344,6 +387,24 @@
 .vs-fab[data-dragging] .vs-pet .vs-pet-happy,
 .vs-fab[data-dragging] .vs-pet .vs-pet-tongue {
   opacity: 0;
+}
+/* Há miệng kêu "á!" khi bị kéo (miệng thường ẩn đi), mấp máy nhẹ */
+.vs-pet-mouth-open {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 20%;
+  transition: opacity 0.15s;
+}
+.vs-fab[data-dragging] .vs-pet-mouth {
+  opacity: 0;
+}
+.vs-fab[data-dragging] .vs-pet-mouth-open {
+  opacity: 1;
+  animation: vs-pet-yell 0.3s ease-in-out infinite alternate;
+}
+@keyframes vs-pet-yell {
+  from { transform: scale(1, 0.75); }
+  to { transform: scale(1, 1.05); }
 }
 .vs-fab[data-dragging] .vs-pet-arm-l {
   animation: vs-pet-flail-l 0.32s ease-in-out infinite alternate;
@@ -734,4 +795,41 @@
   fill: #3b82f6;
   stroke: var(--pet-line);
   stroke-width: 0.4;
+}
+
+/* ---------- Hiệu ứng chuyển (petPoof trong lib/content/fab.ts): đổi 2D ⇄ 3D hoặc đổi con vật ----------
+   Đám khói trắng bung ra quanh thân pet rồi tan, con vật mới nảy lên từ nhỏ → hơi to → cỡ thật. */
+.vs-pet-poof {
+  position: absolute;
+  left: 50%;
+  bottom: calc(22px * var(--pet-scale, 1));
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.vs-pet-poof i {
+  position: absolute;
+  width: calc(15px * var(--pet-scale, 1) * var(--s, 1));
+  height: calc(15px * var(--pet-scale, 1) * var(--s, 1));
+  margin: calc(-7.5px * var(--pet-scale, 1) * var(--s, 1));
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.12);
+  opacity: 0;
+  animation: vs-pet-poof 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes vs-pet-poof {
+  0% { opacity: 0.95; transform: translate(0, 0) scale(0.4); }
+  35% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(calc(var(--x) * var(--pet-scale, 1)), calc(var(--y) * var(--pet-scale, 1))) scale(1.15); }
+}
+.vs-fab[data-morph] .vs-pet,
+.vs-fab[data-morph] .vs-pet-fx {
+  animation: vs-pet-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes vs-pet-pop {
+  0% { opacity: 0; transform: scale(0.55); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
 }

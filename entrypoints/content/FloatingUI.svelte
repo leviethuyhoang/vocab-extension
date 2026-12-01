@@ -49,7 +49,7 @@
   import { searchWords } from "@/lib/search";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
-  import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorStyle, petRenderOf, petScale, startReminder, swingPet, petSvg, placeFab, startPet, type PetController } from "@/lib/content/fab";
+  import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorStyle, petPoof, petRenderOf, petScale, startReminder, swingPet, petSvg, placeFab, startPet, type PetController } from "@/lib/content/fab";
 
   let {
     host,
@@ -162,11 +162,14 @@
   const usePet = $derived(fabIcon !== "book");
   const size = $derived(fabSize($settings)); // cạnh vùng bấm (thú cưng to / nhỏ theo Cài đặt)
   let pet: PetController | null = null;
+  let petShown = false; // đã hiện pet lần nào chưa: đổi con vật sau đó thì có hiệu ứng "bụp"
   $effect(() => {
     if (!fabEl || !usePet) return;
     void fabIcon; // đổi con vật thì khởi động lại (SVG mới)
     const p = startPet(fabEl);
     pet = p;
+    if (petShown) petPoof(fabEl);
+    petShown = true;
     void p.setRender(untrack(() => petRender));
     // Nhắc ôn tập khi có từ đến hạn (cách nhau ≥ 30 phút giữa mọi tab: không nhắc lại ngay sau script nhẹ).
     const stopRemind = startReminder({

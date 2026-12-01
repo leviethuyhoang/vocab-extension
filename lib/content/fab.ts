@@ -76,6 +76,10 @@ const EYES = `
         <ellipse class="vs-pet-pink" cx="16.8" cy="29" rx="1.7" ry="1" opacity=".75"/>
         <ellipse class="vs-pet-pink" cx="31.2" cy="29" rx="1.7" ry="1" opacity=".75"/>`;
 
+/** Miệng há tròn (miệng tối + lưỡi hồng) dưới mũi, ở độ cao y: hiện khi bị kéo (CSS .vs-pet-mouth-open). */
+const mouthOpen = (y: number) =>
+  `<g class="vs-pet-mouth-open"><ellipse cx="24" cy="${y}" rx="2.6" ry="2.4" fill="#3b1f27" stroke="#24242c" stroke-width=".5"/><ellipse cx="24" cy="${y + 1.2}" rx="1.65" ry="1" fill="#ff7b9c"/></g>`;
+
 type PetParts = {
   head: string;
   /** Đuôi: các nét vẽ bằng stroke (vẽ 2 lần: viền + màu lông). */
@@ -97,7 +101,7 @@ const PARTS: Record<PetKind, PetParts> = {
         <ellipse class="vs-pet-fur" cx="24" cy="26" rx="11" ry="9.5"/>
         <ellipse class="vs-pet-white" cx="24" cy="29.6" rx="5.4" ry="3.9"/>${EYES}
         <path d="M23.1 28.1 h1.8 L24 29.2 Z" fill="#ff8fab"/>
-        <path class="vs-pet-stroke" d="M24 29.2 q-.8 1.2 -2 .6 M24 29.2 q.8 1.2 2 .6" stroke-width=".9"/>`,
+        <path class="vs-pet-stroke vs-pet-mouth" d="M24 29.2 q-.8 1.2 -2 .6 M24 29.2 q.8 1.2 2 .6" stroke-width=".9"/>${mouthOpen(31.6)}`,
   },
   dog: {
     // Đuôi ngắn vểnh lên (vẫy nhanh khi vui: xem CSS)
@@ -109,7 +113,7 @@ const PARTS: Record<PetKind, PetParts> = {
         <g class="vs-pet-ear-r"><ellipse class="vs-pet-ear" cx="33.8" cy="24.5" rx="3.6" ry="7.2" transform="rotate(-16 33.8 24.5)"/></g>
         <ellipse class="vs-pet-white" cx="24" cy="30" rx="5.8" ry="4.3"/>${EYES}
         <ellipse cx="24" cy="28" rx="1.9" ry="1.35" class="vs-pet-ink"/>
-        <path class="vs-pet-stroke" d="M24 29.3 v.9 M24 30.2 q-.9 1.1 -2.1 .5 M24 30.2 q.9 1.1 2.1 .5" stroke-width=".9"/>
+        <path class="vs-pet-stroke vs-pet-mouth" d="M24 29.3 v.9 M24 30.2 q-.9 1.1 -2.1 .5 M24 30.2 q.9 1.1 2.1 .5" stroke-width=".9"/>${mouthOpen(31.9)}
         <path class="vs-pet-tongue" d="M23 31.2 h2 v1.2 a1 1 0 0 1 -2 0 Z"/>`,
   },
   dragon: {
@@ -125,13 +129,15 @@ const PARTS: Record<PetKind, PetParts> = {
     head: `
         <path class="vs-pet-horn" d="M15.4 20.4 C10.6 17.6 7.2 12.6 9.6 6.6 C11 10.6 15.4 13.8 20.4 17.6 Z"/><path class="vs-pet-horn-ridge" d="M12.7 18.5 Q15.1 16.3 17.5 15.4 M10.8 16.3 Q12.9 14.3 15.1 13.5 M9.5 14 Q11.3 12.2 13.1 11.6 M8.9 11.4 Q10.1 10 11.4 9.8"/>
         <path class="vs-pet-horn" d="M32.6 20.4 C37.4 17.6 40.8 12.6 38.4 6.6 C37 10.6 32.6 13.8 27.6 17.6 Z"/><path class="vs-pet-horn-ridge" d="M35.3 18.5 Q32.9 16.3 30.5 15.4 M37.2 16.3 Q35.1 14.3 32.9 13.5 M38.5 14 Q36.7 12.2 34.9 11.6 M39.1 11.4 Q37.9 10 36.6 9.8"/>
+        <g class="vs-pet-fin vs-pet-fin-l"><path class="vs-pet-ear" d="M14.6 19.2 Q10 14.6 6.4 15.6 Q8 21.4 13.8 25.4 Z"/><path class="vs-pet-pink" d="M13.6 20.4 Q10.6 17.2 8.4 17.2 Q9.6 21 13.2 23.8 Z"/></g>
+        <g class="vs-pet-fin vs-pet-fin-r"><path class="vs-pet-ear" d="M33.4 19.2 Q38 14.6 41.6 15.6 Q40 21.4 34.2 25.4 Z"/><path class="vs-pet-pink" d="M34.4 20.4 Q37.4 17.2 39.6 17.2 Q38.4 21 34.8 23.8 Z"/></g>
         <ellipse class="vs-pet-fur" cx="24" cy="26" rx="10.8" ry="9.4"/>
         <path class="vs-pet-fur" d="M22.2 17.4 L24 13.4 L25.8 17.4 Z"/>${EYES}
         <ellipse class="vs-pet-white" cx="24" cy="30.2" rx="6" ry="4"/>
         <ellipse cx="22.5" cy="29" rx=".55" ry=".45" class="vs-pet-ink"/>
         <ellipse cx="25.5" cy="29" rx=".55" ry=".45" class="vs-pet-ink"/>
-        <path class="vs-pet-stroke" d="M21.6 31.2 q2.4 1.6 4.8 0" stroke-width=".9"/>
-        <path d="M25.1 31.6 l.5 1.1 l.6 -1.3 Z" fill="#fff" stroke="#24242c" stroke-width=".3"/>`,
+        <g class="vs-pet-mouth"><path class="vs-pet-stroke" d="M21.6 31.2 q2.4 1.6 4.8 0" stroke-width=".9"/>
+        <path d="M25.1 31.6 l.5 1.1 l.6 -1.3 Z" fill="#fff" stroke="#24242c" stroke-width=".3"/></g>${mouthOpen(32.2)}`,
   },
 };
 
@@ -246,24 +252,30 @@ export function petSvg(kind: PetKind): string {
   <ellipse class="vs-pet-shadow" cx="24" cy="52.6" rx="11" ry="2.2"/>
   <g class="vs-pet-swing">
   <g class="vs-pet-legs">
-    <rect class="vs-pet-fur vs-pet-leg vs-pet-leg-l" x="17" y="43" width="5.6" height="9.5" rx="2.8"/>
-    <rect class="vs-pet-fur vs-pet-leg vs-pet-leg-r" x="25.4" y="43" width="5.6" height="9.5" rx="2.8"/>
+    <g class="vs-pet-leg vs-pet-leg-l"><rect class="vs-pet-fur" x="17" y="43" width="5.8" height="9.6" rx="2.9"/><ellipse class="vs-pet-white" cx="19.9" cy="51.3" rx="2.3" ry="1.2"/></g>
+    <g class="vs-pet-leg vs-pet-leg-r"><rect class="vs-pet-fur" x="25.2" y="43" width="5.8" height="9.6" rx="2.9"/><ellipse class="vs-pet-white" cx="28.1" cy="51.3" rx="2.3" ry="1.2"/></g>
   </g>
   <g class="vs-pet-upper">
     <g class="vs-pet-breath">
       <g class="vs-pet-tail"><g class="vs-pet-tail-line">${tail}</g><g class="vs-pet-tail-fill">${tail}</g>${tailTip}</g>${back}
       <ellipse class="vs-pet-fur" cx="24" cy="42" rx="10.5" ry="9.5"/>
       <ellipse class="vs-pet-white" cx="24" cy="44" rx="6.2" ry="6.4"/>${belly}
-      <g class="vs-pet-arm vs-pet-arm-l">
-        <rect class="vs-pet-fur" x="16.5" y="38" width="4.6" height="12" rx="2.3"/>
-        <ellipse class="vs-pet-white" cx="18.8" cy="48.6" rx="2.2" ry="1.7"/>
+      <g class="vs-pet-feet">
+        <ellipse class="vs-pet-fur" cx="18.6" cy="50.3" rx="3.7" ry="2.4"/><ellipse class="vs-pet-white" cx="18.6" cy="51" rx="2.5" ry="1.4"/>
+        <ellipse class="vs-pet-fur" cx="29.4" cy="50.3" rx="3.7" ry="2.4"/><ellipse class="vs-pet-white" cx="29.4" cy="51" rx="2.5" ry="1.4"/>
       </g>
+      <g class="vs-pet-arm vs-pet-arm-l"><g transform="rotate(6 17.4 40.5)">
+        <path class="vs-pet-fur" d="M15.8 41.2 Q15.8 39.8 17.4 39.8 Q19 39.8 19 41.2 L19.9 46.6 Q19.9 49.2 17.4 49.2 Q14.9 49.2 14.9 46.6 Z"/>
+        <ellipse class="vs-pet-joint" cx="17.4" cy="41.8" rx="2.4" ry="3"/>
+        <ellipse class="vs-pet-white" cx="17.4" cy="47.8" rx="2.35" ry="1.6"/>
+      </g></g>
       <g class="vs-pet-head">${head}${HATS}
       </g>${collarSvg(kind)}
-      <g class="vs-pet-arm vs-pet-arm-r">
-        <rect class="vs-pet-fur" x="26.9" y="38" width="4.6" height="12" rx="2.3"/>
-        <ellipse class="vs-pet-white" cx="29.2" cy="48.6" rx="2.2" ry="1.7"/>
-      </g>
+      <g class="vs-pet-arm vs-pet-arm-r"><g transform="rotate(-6 30.6 40.5)">
+        <path class="vs-pet-fur" d="M32.2 41.2 Q32.2 39.8 30.6 39.8 Q29 39.8 29 41.2 L28.1 46.6 Q28.1 49.2 30.6 49.2 Q33.1 49.2 33.1 46.6 Z"/>
+        <ellipse class="vs-pet-joint" cx="30.6" cy="41.8" rx="2.4" ry="3"/>
+        <ellipse class="vs-pet-white" cx="30.6" cy="47.8" rx="2.35" ry="1.6"/>
+      </g></g>
     </g>
   </g>
   <text class="vs-pet-z" x="35" y="13">z</text>
@@ -468,6 +480,38 @@ export function svgPetView(button: HTMLElement): PetView {
   };
 }
 
+/**
+ * Hiệu ứng chuyển khi đổi lớp vẽ (2D ⇄ 3D) hoặc đổi con vật: đám khói trắng bung ra quanh thân, con vật mới nảy lên
+ * (CSS .vs-pet-poof và [data-morph] trong assets/fab.css). Tự dọn sau POOF_MS; bỏ qua khi người dùng giảm chuyển động.
+ */
+const POOF_MS = 650;
+const poofTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+export function petPoof(button: HTMLElement) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  button.querySelector(".vs-pet-poof")?.remove();
+  const poof = document.createElement("span");
+  poof.className = "vs-pet-poof";
+  poof.setAttribute("aria-hidden", "true");
+  // 7 cụm khói toả đều quanh tâm, to nhỏ xen kẽ
+  poof.innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const a = (i / 7) * Math.PI * 2 - Math.PI / 2;
+    return `<i style="--x:${(Math.cos(a) * 17).toFixed(1)}px;--y:${(Math.sin(a) * 15).toFixed(1)}px;--s:${i % 2 ? 0.8 : 1.1}"></i>`;
+  }).join("");
+  button.append(poof);
+  // Khởi động lại hoạt ảnh nảy dù đang chạy dở (đổi liên tiếp)
+  delete button.dataset.morph;
+  void button.offsetWidth;
+  button.dataset.morph = "";
+  clearTimeout(poofTimers.get(button));
+  poofTimers.set(
+    button,
+    setTimeout(() => {
+      poof.remove();
+      delete button.dataset.morph;
+    }, POOF_MS)
+  );
+}
+
 /** Có WebGL không (không có thì 3D tự quay về 2D). */
 export function hasWebGL() {
   try {
@@ -553,6 +597,7 @@ export function startPet(button: HTMLElement, register = true): PetController {
   /** Thay lớp vẽ: lớp mới nhận ngay trạng thái hiện tại. */
   const setView = (v: PetView) => {
     const old = view;
+    if (old !== v) petPoof(button);
     view = v;
     button.dataset.render = v.kind;
     tiltSinks.set(button, (deg) => view.tilt(deg));

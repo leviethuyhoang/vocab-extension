@@ -21,6 +21,7 @@
     petColorOf,
     petColorVars,
     loadPet3D,
+    petPoof,
     petRenderOf,
     petScale,
     petSvg,
@@ -64,6 +65,7 @@
   // ---------- Xem trước ----------
   let previewEl = $state<HTMLElement | null>(null);
   let preview: PetController | null = null;
+  let previewShown = false; // đổi con vật sau lần hiện đầu: hiệu ứng "bụp"
   // Vẽ lại SVG khi đổi con vật; startPet(..., false): không đăng ký làm pet "của trang" (trang này không nhận lệnh).
   $effect(() => {
     if (!previewEl) return;
@@ -71,6 +73,8 @@
     previewEl.insertAdjacentHTML("afterbegin", petSvg(kind));
     const p = startPet(previewEl, false);
     preview = p;
+    if (previewShown) petPoof(previewEl);
+    previewShown = true;
     p.setRender(untrack(() => render)).then((r) => (renderShown = r));
     return () => (p.stop(), (preview = null));
   });

@@ -25,12 +25,12 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
   canvas.setAttribute("aria-hidden", "true");
   const probe = document.createElement("span");
   probe.hidden = true;
-  // Hiệu ứng 2D vẽ chồng lên canvas (cùng khung 48×56): "zzz" bay lên khi ngủ (CSS .vs-pet-fx trong assets/fab.css)
+  // Hiệu ứng 2D vẽ chồng lên canvas (cùng khung 48×56): "zzz" bay lên khi ngủ, dấu "!" nảy khi nhắc ôn tập (CSS .vs-pet-fx trong assets/fab.css)
   const fx = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   fx.setAttribute("class", "vs-pet-fx");
   fx.setAttribute("viewBox", "0 0 48 56");
   fx.setAttribute("aria-hidden", "true");
-  fx.innerHTML = `<text class="vs-pet-z" x="32" y="17">z</text><text class="vs-pet-z" x="36" y="12">z</text><text class="vs-pet-z" x="40" y="7">z</text>`;
+  fx.innerHTML = `<text class="vs-pet-z" x="32" y="17">z</text><text class="vs-pet-z" x="36" y="12">z</text><text class="vs-pet-z" x="40" y="7">z</text><g class="vs-pet-alert"><circle cx="9" cy="11" r="5.2"/><text x="9" y="14.2">!</text></g>`;
   fx.dataset.pose = "sit";
   button.prepend(canvas, fx, probe);
 

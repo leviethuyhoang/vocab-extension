@@ -8,7 +8,7 @@
 import "@/assets/content-lite.css";
 import { fitsAutoLookup, pillPosition, readSelection, selectionForMessage, type Selected } from "@/lib/content/selection";
 import { bringToFront, setupTopLayer } from "@/lib/content/top-layer";
-import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorVars, petScale, runPetCommand, startReminder, swingPet, type PetCommand, petRenderOf, petSvg, placeFab as fabPlacement, startPet, type PetController } from "@/lib/content/fab";
+import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorVars, petScale, runPetCommand, startReminder, swingPet, type PetCommand, petPoof, petRenderOf, petSvg, placeFab as fabPlacement, startPet, type PetController } from "@/lib/content/fab";
 import { applyTheme, THEMES } from "@/lib/theme";
 import type { ResolvedTheme, Settings } from "@/lib/types";
 import { STATS_KEY, type WordStats } from "@/lib/word-keys";
@@ -100,8 +100,10 @@ export default defineContentScript({
         fab.dataset.icon = icon === "book" ? "book" : "pet";
         fab.innerHTML = icon === "book" ? svg(ICON_BOOK, 20) : petSvg(icon);
         fab.append(badge);
+        const swapped = !!pet; // đổi con vật (không phải lần vẽ đầu): hiệu ứng "bụp"
         pet?.stop();
         pet = icon === "book" ? null : startPet(fab);
+        if (swapped && pet) petPoof(fab);
       }
       // Kiểu hiển thị 2D / 3D: đổi lớp vẽ, giữ nguyên tư thế / bong bóng / vị trí (3D chỉ nạp khi chọn)
       void pet?.setRender(petRenderOf(settings));

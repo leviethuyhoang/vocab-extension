@@ -92,6 +92,33 @@
   transform-origin: 50% calc(100% - 4px - var(--pet3d-pad));
   pointer-events: none;
 }
+/* Lớp hiệu ứng 2D chồng lên canvas 3D (cùng vị trí, cỡ như .vs-pet): "zzz" khi ngủ. */
+.vs-pet-fx {
+  position: absolute;
+  left: calc(50% - 24px);
+  bottom: -4px;
+  width: 48px;
+  height: 56px;
+  scale: var(--pet-scale, 1);
+  transform-origin: 50% calc(100% - 4px);
+  overflow: visible;
+  pointer-events: none;
+}
+.vs-pet-fx * {
+  transform-box: view-box;
+}
+.vs-pet-fx[data-pose="sleep"] .vs-pet-z {
+  animation: vs-pet-z 2.4s ease-out infinite;
+}
+.vs-pet-fx .vs-pet-z:nth-child(2) {
+  font-size: 8px;
+  animation-delay: 0.8s !important;
+}
+.vs-pet-fx .vs-pet-z:nth-child(3) {
+  font-size: 9px;
+  animation-delay: 1.6s !important;
+}
+.vs-fab:not([data-render="3d"]) .vs-pet-fx,
 .vs-fab:not([data-render="3d"]) .vs-pet-3d,
 .vs-fab[data-render="3d"] svg.vs-pet {
   display: none;

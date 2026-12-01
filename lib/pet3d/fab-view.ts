@@ -25,7 +25,14 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
   canvas.setAttribute("aria-hidden", "true");
   const probe = document.createElement("span");
   probe.hidden = true;
-  button.prepend(canvas, probe);
+  // Hiệu ứng 2D vẽ chồng lên canvas (cùng khung 48×56): "zzz" bay lên khi ngủ (CSS .vs-pet-fx trong assets/fab.css)
+  const fx = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  fx.setAttribute("class", "vs-pet-fx");
+  fx.setAttribute("viewBox", "0 0 48 56");
+  fx.setAttribute("aria-hidden", "true");
+  fx.innerHTML = `<text class="vs-pet-z" x="32" y="17">z</text><text class="vs-pet-z" x="36" y="12">z</text><text class="vs-pet-z" x="40" y="7">z</text>`;
+  fx.dataset.pose = "sit";
+  button.prepend(canvas, fx, probe);
 
   const readColors = (): Pet3DColors => ({
     fur: cssHex(probe, "var(--pet-fur, #2f2f37)"),
@@ -42,6 +49,7 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
     });
   } catch (e) {
     canvas.remove();
+    fx.remove();
     probe.remove();
     throw e;
   }
@@ -82,6 +90,7 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
     kind: "3d",
     pose(p) {
       pose = p;
+      fx.dataset.pose = p;
       if (!dragging) apply();
     },
     talk(ms) {
@@ -101,6 +110,7 @@ export async function createFabView(button: HTMLElement, kind: PetKind): Promise
       mo.disconnect();
       pet.dispose();
       canvas.remove();
+      fx.remove();
       probe.remove();
     },
   };

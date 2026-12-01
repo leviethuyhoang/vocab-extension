@@ -65,6 +65,7 @@ export default {
   "color.hex": "Color code (hex)",
   "settings.moreInfo": "More info",
   "settings.tabGeneral": "General",
+  "settings.tabTranslate": "Language",
   "settings.tabPet": "Pet",
   "settings.sectionPet": "Pet on the floating button",
   "settings.petNeedsFab": "The floating button is off, so your pet isn't shown.",

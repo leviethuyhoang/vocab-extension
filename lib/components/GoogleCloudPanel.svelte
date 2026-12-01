@@ -97,7 +97,7 @@
 {#if variant === "popup"}
   <p class={cn("text-xs", s.googleApiKey ? "text-muted-foreground" : "text-destructive")}>
     {s.googleApiKey ? $t("settings.googleKeySet") : $t("settings.googleKeyMissing")}
-    <button type="button" class="ml-1 font-medium text-brand-text underline" onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") })}>
+    <button type="button" class="ml-1 font-medium text-brand-text underline" onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings-google") })}>
       {s.googleApiKey ? $t("google.manage") : $t("settings.openSettings")}
     </button>
   </p>

@@ -63,6 +63,7 @@ export default {
   "color.hex": "Mã màu (hex)",
   "settings.moreInfo": "Giải thích",
   "settings.tabGeneral": "Chung",
+  "settings.tabTranslate": "Dịch & Đọc",
   "settings.tabPet": "Thú cưng",
   "settings.sectionPet": "Thú cưng trên nút nổi",
   "settings.petNeedsFab": "Nút nổi đang tắt nên thú cưng chưa hiện.",

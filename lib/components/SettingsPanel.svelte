@@ -2,6 +2,7 @@
   // Phần cài đặt dùng chung: popup (variant="popup", gọn) và hộp Cài đặt của sổ đầy đủ (variant="page").
   // Mọi cài đặt nằm trong chrome.storage.local "settings"; đổi ở đâu thì popup, sổ, ôn tập và
   // bảng nổi trên trang đều tự cập nhật.
+  import { tick } from "svelte";
   import Database from "@lucide/svelte/icons/database";
   import Info from "@lucide/svelte/icons/info";
   import ColorPicker from "./ColorPicker.svelte";
@@ -55,8 +56,9 @@
   };
   // Bản cài từ cửa hàng có update_url trong manifest; bản nạp từ thư mục (unpacked, đang phát triển) thì không.
   const unpacked = !("update_url" in chrome.runtime.getManifest());
-  // Hai tab: "Chung" và "Thú cưng" (nút nổi trên trang web: hình, cỡ, màu, neo mép).
-  let tab = $state<"general" | "pet">("general");
+  // Ba tab: "Chung", "Dịch & Đọc" (dịch nghĩa, giọng đọc, ghi âm & Google Cloud) và "Thú cưng" (nút nổi trên trang web).
+  type Tab = "general" | "translate" | "pet";
+  let tab = $state<Tab>("general");
   const chosenAccent = $derived(isCustom ? "custom" : s.accentColor && s.accentColor in THEME_ACCENTS ? s.accentColor : "blue");
 
   // Ô chọn ngôn ngữ: "Tự động (English)" cho biết trình duyệt đang được hiểu là ngôn ngữ nào.
@@ -83,17 +85,19 @@
   const apiOf = (kind: "speech" | "translate"): GoogleApi => (kind === "speech" ? "tts" : "translate");
   const locked = (kind: "speech" | "translate") => $googleApis[apiOf(kind)] === "nokey" || $googleApis[apiOf(kind)] === "fail";
   const lockHint = (kind: "speech" | "translate") => (!hasKey ? $t("settings.needsKey") : $googleApis[apiOf(kind)] === "fail" ? $t("settings.needsApi") : undefined);
-  function showCheck() {
-    const box = variant === "page" ? document.getElementById("google-check") : null;
-    if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
-    else chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") });
+  async function showCheck() {
+    if (variant !== "page") return void chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings-google") });
+    tab = "translate";
+    await tick();
+    document.getElementById("google-check")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  function addKey() {
-    const field = variant === "page" ? document.getElementById("set-gkey") : null;
-    if (field) {
-      field.scrollIntoView({ behavior: "smooth", block: "center" });
-      field.focus({ preventScroll: true });
-    } else chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings") });
+  async function addKey() {
+    if (variant !== "page") return void chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#settings-google") });
+    tab = "translate";
+    await tick();
+    const field = document.getElementById("set-gkey");
+    field?.scrollIntoView({ behavior: "smooth", block: "center" });
+    field?.focus({ preventScroll: true });
   }
   // ---------- Ghi âm & nhận diện giọng nói ----------
   const sttEngine = $derived(s.sttEngine === "google" || s.sttEngine === "chrome" ? s.sttEngine : "auto");
@@ -126,9 +130,10 @@
     }
   }
 
-  // Mở từ gợi ý "Thêm Google API key" (vocab.html#settings-google): cuộn tới ô API key và đặt con trỏ vào đó.
+  // Mở từ gợi ý "Thêm Google API key" (vocab.html#settings-google): chuyển sang tab Dịch, cuộn tới ô API key và đặt con trỏ vào đó.
   $effect(() => {
     if (variant !== "page" || location.hash !== "#settings-google") return;
+    tab = "translate";
     const timer = setTimeout(() => {
       const field = document.getElementById("set-gkey");
       field?.scrollIntoView({ block: "center" });
@@ -290,16 +295,16 @@
 {/snippet}
 
 <div class={cn("flex gap-1 rounded-lg bg-muted p-1", variant === "page" ? "mt-4 mb-1" : "mb-1")} role="tablist">
-  {#each [["general", $t("settings.tabGeneral")], ["pet", $t("settings.tabPet")]] as [key, name] (key)}
+  {#each [["general", $t("settings.tabGeneral")], ["translate", $t("settings.tabTranslate")], ["pet", $t("settings.tabPet")]] as [key, name] (key)}
     <button
       type="button"
       role="tab"
       aria-selected={tab === key}
       class={cn(
-        "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+        "flex-1 rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
         tab === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
       )}
-      onclick={() => (tab = key as "general" | "pet")}
+      onclick={() => (tab = key as Tab)}
     >{name}</button>
   {/each}
 </div>
@@ -362,6 +367,116 @@
       <p class="mt-2 text-xs text-muted-foreground">{$t("settings.languageHint")}</p>
     </section>
   {/if}
+
+  <section class={sectionClass}>
+    {@render section($t("settings.sectionOnPage"))}
+    {@render toggleRow("autoImage", $t("settings.autoImage"), $t("settings.autoImageHint"))}
+    {@render toggleRow("showButton", $t("settings.showButton"), $t("settings.showButtonHint"))}
+    {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), $t("settings.lookupAutoHint"), false)}
+    {@render toggleRow("showFab", $t("settings.showFab"), $t("settings.showFabHint"))}
+    {#if on("showFab")}
+      {@render toggleRow("fabSnap", $t("settings.fabSnap"), $t("settings.fabSnapHint"))}
+      {#if on("fabSnap")}
+        <div class={cn(rowClass, variant === "page" && "mb-3")}>
+          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabEdge")}</span>
+          <Slider
+            type="single"
+            bind:value={fabEdge}
+            min={0}
+            max={FAB_EDGE_MAX}
+            step={4}
+            class="flex-1"
+            onValueCommit={(v: number) => updateSettings({ fabEdge: Number(v) })}
+          />
+          <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{fabEdge}px</span>
+        </div>
+      {/if}
+    {/if}
+    {#if variant === "page"}
+      <Button
+        variant="outline"
+        size="sm"
+        class="mt-1 self-start"
+        onclick={async () => {
+          await updateSettings({ fabPos: null, showFab: true });
+          onstatus?.($t("settings.resetFabDone"));
+        }}
+      >
+        <RotateCcw /> {$t("settings.resetFab")}
+      </Button>
+    {/if}
+  </section>
+
+  <!-- Dữ liệu -->
+  {#if storage}
+    <section class={cn(sectionClass, variant === "popup" && "gap-1")}>
+      {@render section($t("settings.sectionData"))}
+      <div class="flex items-center gap-2 text-sm">
+        <Database class="size-4 shrink-0 text-muted-foreground" />
+        <span>
+          {$t("settings.storageUsed", { size: storage.used })}{#if storage.per}<span class="text-muted-foreground"> · {$t("settings.storagePer", { n: storage.per })}</span>{/if}
+        </span>
+      </div>
+      {#if storage.images}
+        <div class={cn("flex items-center gap-2 text-sm", variant === "page" && "mt-1")}>
+          <ImageIcon class="size-4 shrink-0 text-muted-foreground" />
+          <span>{$t("settings.imageUsage", { n: storage.images, count: storage.images, size: storage.imageSize })}</span>
+        </div>
+      {/if}
+      <p class={cn("text-xs text-muted-foreground", variant === "page" && "mt-2")}>
+        {variant === "page" ? $t("settings.storageHint") : $t("settings.storageHintShort")}
+      </p>
+    </section>
+  {/if}
+
+  {#if variant === "page"}
+    {@const [before, after = ""] = $t("settings.shortcutText").split("{keys}")}
+    <section class="py-4">
+      {@render section($t("settings.sectionShortcuts"))}
+      <p class="mb-2 text-sm text-muted-foreground">
+        {before}<kbd class="kbd">Alt</kbd>+<kbd class="kbd">Shift</kbd>+<kbd class="kbd">S</kbd>{after}
+      </p>
+      <Button variant="outline" size="sm" onclick={() => chrome.tabs.create({ url: "chrome://extensions/shortcuts" })}>
+        <Keyboard /> {$t("settings.changeShortcut")}
+      </Button>
+    </section>
+  {/if}
+</div>
+{:else if tab === "translate"}
+<!-- Dịch nghĩa, giọng đọc, ghi âm & Google Cloud (dùng chung API key) -->
+<div class="flex flex-col divide-y">
+  <section class={sectionClass}>
+    {@render section($t("settings.sectionTranslate"))}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-provider-{variant}">{$t("settings.provider")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-provider-{variant}"
+        full
+        value={provider}
+        options={[
+          { value: "mymemory", label: $t("settings.providerMyMemory") },
+          { value: "google", label: $t("settings.providerGoogle"), disabled: locked("translate"), hint: lockHint("translate") },
+        ]}
+        onchange={(v) => updateSettings({ translateProvider: v as Settings["translateProvider"] })}
+      /></div>
+    </div>
+    {@render keyHint("translate", provider === "google")}
+    <div class={cn(rowClass, variant === "page" && "mb-3")}>
+      <Label class={labelClass} for="set-target-{variant}">{$t("settings.translateTo")}</Label>
+      <div class="min-w-0 flex-1"><ChoiceSelect
+        id="set-target-{variant}"
+        full
+        value={translateTarget(s)}
+        options={targetOptions}
+        onchange={(v) => updateSettings({ translateTo: v })}
+      /></div>
+    </div>
+    {@render toggleRow(
+      "autoTranslate",
+      $t("settings.autoTranslate", { lang: $targetLangName }),
+      `${provider === "google" ? $t("settings.autoTranslateHintGoogle") : $t("settings.autoTranslateHint")} ${$t("settings.translateToHint")}`
+    )}
+  </section>
 
   <!-- Giọng đọc (đọc từ: ghi âm từ điển / Google / giọng máy) -->
   <section class={sectionClass}>
@@ -467,119 +582,11 @@
     )}
   </section>
 
-  <!-- Dịch nghĩa + trên trang web -->
-  <section class={sectionClass}>
-    {@render section($t("settings.sectionTranslate"))}
-    <div class={cn(rowClass, variant === "page" && "mb-3")}>
-      <Label class={labelClass} for="set-provider-{variant}">{$t("settings.provider")}</Label>
-      <div class="min-w-0 flex-1"><ChoiceSelect
-        id="set-provider-{variant}"
-        full
-        value={provider}
-        options={[
-          { value: "mymemory", label: $t("settings.providerMyMemory") },
-          { value: "google", label: $t("settings.providerGoogle"), disabled: locked("translate"), hint: lockHint("translate") },
-        ]}
-        onchange={(v) => updateSettings({ translateProvider: v as Settings["translateProvider"] })}
-      /></div>
-    </div>
-    {@render keyHint("translate", provider === "google")}
-    <div class={cn(rowClass, variant === "page" && "mb-3")}>
-      <Label class={labelClass} for="set-target-{variant}">{$t("settings.translateTo")}</Label>
-      <div class="min-w-0 flex-1"><ChoiceSelect
-        id="set-target-{variant}"
-        full
-        value={translateTarget(s)}
-        options={targetOptions}
-        onchange={(v) => updateSettings({ translateTo: v })}
-      /></div>
-    </div>
-    {@render toggleRow(
-      "autoTranslate",
-      $t("settings.autoTranslate", { lang: $targetLangName }),
-      `${provider === "google" ? $t("settings.autoTranslateHintGoogle") : $t("settings.autoTranslateHint")} ${$t("settings.translateToHint")}`
-    )}
-    {@render toggleRow("autoImage", $t("settings.autoImage"), $t("settings.autoImageHint"))}
-  </section>
-
-  <!-- Google Cloud: API key + kiểm tra + mức dùng (chỉ hiện khi đang dùng dịch hoặc giọng đọc của Google) -->
-  {#if usesGoogle || variant === "page"}
+  <!-- Google Cloud: API key + kiểm tra + mức dùng -->
+  {#if usesGoogle || hasKey || variant === "page"}
     <section class={cn(sectionClass, variant === "popup" && "gap-1.5")}>
       {@render section("Google Cloud")}
       <GoogleCloudPanel {variant} />
-    </section>
-  {/if}
-
-  <section class={sectionClass}>
-    {@render section($t("settings.sectionOnPage"))}
-    {@render toggleRow("showButton", $t("settings.showButton"), $t("settings.showButtonHint"))}
-    {@render toggleRow("lookupAuto", $t("settings.lookupAuto"), $t("settings.lookupAutoHint"), false)}
-    {@render toggleRow("showFab", $t("settings.showFab"), $t("settings.showFabHint"))}
-    {#if on("showFab")}
-      {@render toggleRow("fabSnap", $t("settings.fabSnap"), $t("settings.fabSnapHint"))}
-      {#if on("fabSnap")}
-        <div class={cn(rowClass, variant === "page" && "mb-3")}>
-          <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabEdge")}</span>
-          <Slider
-            type="single"
-            bind:value={fabEdge}
-            min={0}
-            max={FAB_EDGE_MAX}
-            step={4}
-            class="flex-1"
-            onValueCommit={(v: number) => updateSettings({ fabEdge: Number(v) })}
-          />
-          <span class="w-10 text-right text-sm text-muted-foreground tabular-nums">{fabEdge}px</span>
-        </div>
-      {/if}
-    {/if}
-    {#if variant === "page"}
-      <Button
-        variant="outline"
-        size="sm"
-        class="mt-1 self-start"
-        onclick={async () => {
-          await updateSettings({ fabPos: null, showFab: true });
-          onstatus?.($t("settings.resetFabDone"));
-        }}
-      >
-        <RotateCcw /> {$t("settings.resetFab")}
-      </Button>
-    {/if}
-  </section>
-
-  <!-- Dữ liệu -->
-  {#if storage}
-    <section class={cn(sectionClass, variant === "popup" && "gap-1")}>
-      {@render section($t("settings.sectionData"))}
-      <div class="flex items-center gap-2 text-sm">
-        <Database class="size-4 shrink-0 text-muted-foreground" />
-        <span>
-          {$t("settings.storageUsed", { size: storage.used })}{#if storage.per}<span class="text-muted-foreground"> · {$t("settings.storagePer", { n: storage.per })}</span>{/if}
-        </span>
-      </div>
-      {#if storage.images}
-        <div class={cn("flex items-center gap-2 text-sm", variant === "page" && "mt-1")}>
-          <ImageIcon class="size-4 shrink-0 text-muted-foreground" />
-          <span>{$t("settings.imageUsage", { n: storage.images, count: storage.images, size: storage.imageSize })}</span>
-        </div>
-      {/if}
-      <p class={cn("text-xs text-muted-foreground", variant === "page" && "mt-2")}>
-        {variant === "page" ? $t("settings.storageHint") : $t("settings.storageHintShort")}
-      </p>
-    </section>
-  {/if}
-
-  {#if variant === "page"}
-    {@const [before, after = ""] = $t("settings.shortcutText").split("{keys}")}
-    <section class="py-4">
-      {@render section($t("settings.sectionShortcuts"))}
-      <p class="mb-2 text-sm text-muted-foreground">
-        {before}<kbd class="kbd">Alt</kbd>+<kbd class="kbd">Shift</kbd>+<kbd class="kbd">S</kbd>{after}
-      </p>
-      <Button variant="outline" size="sm" onclick={() => chrome.tabs.create({ url: "chrome://extensions/shortcuts" })}>
-        <Keyboard /> {$t("settings.changeShortcut")}
-      </Button>
     </section>
   {/if}
 </div>

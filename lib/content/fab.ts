@@ -3,6 +3,7 @@
 // để nút luôn bám đúng mép trái / phải kể cả khi cửa sổ đổi kích thước.
 import type { Settings } from "@/lib/types";
 import { HEX_COLOR } from "@/lib/theme";
+import { dueCount, type WordStats } from "@/lib/word-keys";
 
 export const FAB = 44;
 /** Khoảng cách mặc định / tối đa từ mép màn hình khi nút được neo (người dùng chỉnh trong Cài đặt). */
@@ -14,7 +15,9 @@ export type FabPos = { right: number; bottom: number; side?: "left" | "right" };
 /** Cỡ thú cưng (% so với cỡ gốc; người dùng chỉnh trong Cài đặt). */
 export const PET_SIZE_MIN = 70;
 export const PET_SIZE_MAX = 200;
-export const petScale = (s: Settings) => Math.min(Math.max(Number(s.fabPetSize ?? 100) || 100, PET_SIZE_MIN), PET_SIZE_MAX) / 100;
+/** Cỡ mặc định khi người dùng chưa chỉnh (%). */
+export const PET_SIZE_DEFAULT = 140;
+export const petScale = (s: Settings) => Math.min(Math.max(Number(s.fabPetSize ?? PET_SIZE_DEFAULT) || PET_SIZE_DEFAULT, PET_SIZE_MIN), PET_SIZE_MAX) / 100;
 /** Cạnh vùng bấm của nút nổi (px): nút tròn cố định 44px, thú cưng to / nhỏ theo cỡ đã chọn. */
 export const fabSize = (s: Settings) => (fabIconOf(s) === "book" ? FAB : Math.round(FAB * petScale(s)));
 
@@ -44,9 +47,9 @@ export function droppedFab(settings: Settings, pos: { right: number; bottom: num
 }
 
 /** Hình nút nổi: một con thú cưng, hoặc nút tròn icon sổ. */
-export type PetKind = "cat" | "dog";
+export type PetKind = "cat" | "dog" | "dragon";
 export type FabIcon = PetKind | "book";
-export const PET_KINDS: PetKind[] = ["cat", "dog"];
+export const PET_KINDS: PetKind[] = ["cat", "dog", "dragon"];
 
 /** Hình nút nổi đang chọn (cài đặt cũ "fabPet: false" = nút tròn). */
 export const fabIconOf = (s: Settings): FabIcon =>
@@ -55,7 +58,9 @@ export const fabIconOf = (s: Settings): FabIcon =>
 /*
  * Thú cưng vẽ bằng SVG, chung một "khung xương": mỗi bộ phận là một nhóm có class riêng (đuôi, chân, thân, tay,
  * đầu, mắt…), nên mọi con dùng chung các tư thế trong assets/fab.css (đổi theo data-pose). Mỗi con chỉ khác
- * phần đầu, đuôi và màu lông (biến CSS theo data-pet). Thêm con mới: thêm vào PetKind + PARTS + màu trong CSS.
+ * phần đầu, đuôi (và tuỳ chọn: phần sau lưng như cánh, hoa văn trên bụng, mũi đuôi). Thêm con mới: thêm vào
+ * PetKind + PARTS, chữ trong i18n (settings.fabIcon…) và lựa chọn trong SettingsPanel; cử chỉ riêng (nếu có) trong
+ * assets/fab.css theo [data-pet="…"].
  */
 const EYES = `
         <g class="vs-pet-eyes">
@@ -71,7 +76,18 @@ const EYES = `
         <ellipse class="vs-pet-pink" cx="16.8" cy="29" rx="1.7" ry="1" opacity=".75"/>
         <ellipse class="vs-pet-pink" cx="31.2" cy="29" rx="1.7" ry="1" opacity=".75"/>`;
 
-const PARTS: Record<PetKind, { head: string; tail: string }> = {
+type PetParts = {
+  head: string;
+  /** Đuôi: các nét vẽ bằng stroke (vẽ 2 lần: viền + màu lông). */
+  tail: string;
+  /** Mũi đuôi (hình đặc, xoay theo đuôi). */
+  tailTip?: string;
+  /** Sau lưng, sau thân (vd. cánh). */
+  back?: string;
+  /** Hoa văn trên bụng. */
+  belly?: string;
+};
+const PARTS: Record<PetKind, PetParts> = {
   cat: {
     tail: `<path d="M31 48.5 C39 50 42.5 43 40 36.5"/>`,
     head: `
@@ -95,6 +111,27 @@ const PARTS: Record<PetKind, { head: string; tail: string }> = {
         <ellipse cx="24" cy="28" rx="1.9" ry="1.35" class="vs-pet-ink"/>
         <path class="vs-pet-stroke" d="M24 29.3 v.9 M24 30.2 q-.9 1.1 -2.1 .5 M24 30.2 q.9 1.1 2.1 .5" stroke-width=".9"/>
         <path class="vs-pet-tongue" d="M23 31.2 h2 v1.2 a1 1 0 0 1 -2 0 Z"/>`,
+  },
+  dragon: {
+    // Đuôi dày, mũi đuôi hình mũi tên
+    tail: `<path d="M31 48.5 C38.5 50.5 42.5 46 41.2 40.5"/>`,
+    tailTip: `<path class="vs-pet-horn" d="M41.2 36.2 L44.2 40.6 L41.3 42.6 L38.4 40.6 Z"/>`,
+    // Đôi cánh dơi nhỏ sau lưng (vỗ: xem CSS)
+    back: `
+      <g class="vs-pet-wing vs-pet-wing-l"><path class="vs-pet-ear" d="M17 39.5 L6.5 30.5 Q7.6 35.2 5.8 37.4 Q8.8 37.6 9.2 40.6 Q12 39.8 14.6 43 Z"/></g>
+      <g class="vs-pet-wing vs-pet-wing-r"><path class="vs-pet-ear" d="M31 39.5 L41.5 30.5 Q40.4 35.2 42.2 37.4 Q39.2 37.6 38.8 40.6 Q36 39.8 33.4 43 Z"/></g>`,
+    // Sọc ngang trên bụng
+    belly: `<path class="vs-pet-scales" d="M19.6 41.6 h8.8 M18.8 44.4 h10.4 M19.6 47.2 h8.8"/>`,
+    head: `
+        <path class="vs-pet-horn" d="M16.4 19.6 Q13.4 13.6 15.2 8.4 Q18.2 13.2 19.8 17.6 Z"/>
+        <path class="vs-pet-horn" d="M31.6 19.6 Q34.6 13.6 32.8 8.4 Q29.8 13.2 28.2 17.6 Z"/>
+        <ellipse class="vs-pet-fur" cx="24" cy="26" rx="10.8" ry="9.4"/>
+        <path class="vs-pet-fur" d="M22.2 17.4 L24 13.4 L25.8 17.4 Z"/>${EYES}
+        <ellipse class="vs-pet-white" cx="24" cy="30.2" rx="6" ry="4"/>
+        <ellipse cx="22.5" cy="29" rx=".55" ry=".45" class="vs-pet-ink"/>
+        <ellipse cx="25.5" cy="29" rx=".55" ry=".45" class="vs-pet-ink"/>
+        <path class="vs-pet-stroke" d="M21.6 31.2 q2.4 1.6 4.8 0" stroke-width=".9"/>
+        <path d="M25.1 31.6 l.5 1.1 l.6 -1.3 Z" fill="#fff" stroke="#24242c" stroke-width=".3"/>`,
   },
 };
 
@@ -140,7 +177,7 @@ export const petColorStyle = (s: Settings) => Object.entries(petColorVars(s)).ma
 
 /** SVG của một con thú cưng (dạng chuỗi để script nhẹ dùng innerHTML, bảng nổi đầy đủ dùng {@html}). */
 export function petSvg(kind: PetKind): string {
-  const { head, tail } = PARTS[kind];
+  const { head, tail, tailTip = "", back = "", belly = "" } = PARTS[kind];
   return `<svg class="vs-pet" data-pet="${kind}" data-pose="sit" xmlns="http://www.w3.org/2000/svg" width="48" height="56" viewBox="0 0 48 56" aria-hidden="true">
   <ellipse class="vs-pet-shadow" cx="24" cy="52.6" rx="11" ry="2.2"/>
   <g class="vs-pet-swing">
@@ -150,9 +187,9 @@ export function petSvg(kind: PetKind): string {
   </g>
   <g class="vs-pet-upper">
     <g class="vs-pet-breath">
-      <g class="vs-pet-tail"><g class="vs-pet-tail-line">${tail}</g><g class="vs-pet-tail-fill">${tail}</g></g>
+      <g class="vs-pet-tail"><g class="vs-pet-tail-line">${tail}</g><g class="vs-pet-tail-fill">${tail}</g>${tailTip}</g>${back}
       <ellipse class="vs-pet-fur" cx="24" cy="42" rx="10.5" ry="9.5"/>
-      <ellipse class="vs-pet-white" cx="24" cy="44" rx="6.2" ry="6.4"/>
+      <ellipse class="vs-pet-white" cx="24" cy="44" rx="6.2" ry="6.4"/>${belly}
       <g class="vs-pet-arm vs-pet-arm-l">
         <rect class="vs-pet-fur" x="16.5" y="38" width="4.6" height="12" rx="2.3"/>
         <ellipse class="vs-pet-white" cx="18.8" cy="48.6" rx="2.2" ry="1.7"/>
@@ -243,7 +280,7 @@ export function createFollower(onFrame: (pos: Pos) => void) {
  *   đồng hồ), kéo càng nhanh càng nghiêng (tối đa SWING_MAX độ);
  * - góc thật đuổi theo mục tiêu bằng lò xo hơi lỏng (SWING_STIFF, SWING_DAMP) nên trễ hơn chuột một chút;
  * - chuột dừng (dù vẫn giữ) thì mục tiêu về 0: lò xo văng ngược rõ rồi đung đưa nhỏ dần và đứng yên.
- * Góc đặt bằng biến CSS --pet-tilt lên <svg> (xem .vs-pet-swing trong fab.css).
+ * Góc gửi cho lớp vẽ đang dùng (PetView.tilt): SVG đặt biến CSS --pet-tilt (.vs-pet-swing trong fab.css), 3D xoay mô hình.
  */
 const SWING_MAX = 50; // độ
 const SWING_GAIN = 0.045; // độ cho mỗi px/giây
@@ -251,14 +288,14 @@ const SWING_STIFF = 110; // độ cứng lò xo (1/s²): chu kỳ ~0,6 s
 const SWING_DAMP = 5.5; // giảm chấn (1/s): văng ngược ~35–40% rồi tắt dần
 type Swing = { angle: number; vel: number; v: number; x: number; t: number; raf: number; frame: number };
 const swings = new WeakMap<Element, Swing>();
+/** Nơi nhận góc đung đưa của từng nút: lớp vẽ đang dùng (SVG hoặc 3D), do startPet đăng ký. */
+const tiltSinks = new WeakMap<Element, (deg: number) => void>();
 
 export function swingPet(button: HTMLElement, clientX: number) {
-  // Đặt biến lên chính <svg> (bảng nổi đầy đủ vẽ lại thuộc tính style của nút mỗi lần nút di chuyển).
-  const svg = button.querySelector<SVGElement>(".vs-pet");
-  if (!svg || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!tiltSinks.has(button) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const now = performance.now();
-  let st = swings.get(svg);
-  if (!st) swings.set(svg, (st = { angle: 0, vel: 0, v: 0, x: clientX, t: now, raf: 0, frame: now }));
+  let st = swings.get(button);
+  if (!st) swings.set(button, (st = { angle: 0, vel: 0, v: 0, x: clientX, t: now, raf: 0, frame: now }));
   // Tốc độ kéo ngang, làm mượt (bỏ qua lần đầu / khoảng nghỉ dài).
   const dt = (now - st.t) / 1000;
   if (dt > 0 && dt < 0.2) st.v = st.v * 0.5 + ((clientX - st.x) / dt) * 0.5;
@@ -274,20 +311,105 @@ export function swingPet(button: HTMLElement, clientX: number) {
       const target = Math.max(-SWING_MAX, Math.min(SWING_MAX, s.v * SWING_GAIN));
       s.vel += (SWING_STIFF * (target - s.angle) - SWING_DAMP * s.vel) * h;
       s.angle += s.vel * h;
-      svg.style.setProperty("--pet-tilt", `${s.angle.toFixed(2)}deg`);
+      const out = tiltSinks.get(button);
       if (!s.v && Math.abs(s.angle) < 0.15 && Math.abs(s.vel) < 0.5) {
-        svg.style.setProperty("--pet-tilt", "0deg");
         s.angle = s.vel = 0;
         s.raf = 0;
+        out?.(0);
         return;
       }
+      out?.(s.angle);
       s.raf = requestAnimationFrame(step);
     });
   }
 }
+/** Góc đung đưa hiện tại của nút (để lớp vẽ mới nhận đúng góc khi đổi 2D ⇄ 3D giữa lúc đang kéo). */
+const tiltOf = (button: Element) => swings.get(button)?.angle ?? 0;
+
+// ---------- Lớp vẽ thú cưng: SVG (2D) hoặc Three.js (3D) ----------
+/**
+ * Lớp vẽ: chỉ hiển thị, không giữ trạng thái. Mọi trạng thái (tư thế, đang nói, bong bóng, hẹn giờ rảnh / ngủ,
+ * nhắc ôn tập, vị trí / cỡ / màu của nút) nằm ở PetController và ở nút, nên đổi 2D ⇄ 3D chỉ là thay lớp vẽ:
+ * lớp mới nhận lại ngay tư thế, thời gian nói còn lại và góc đung đưa hiện tại, nút không đổi chỗ.
+ * Đang kéo ([data-dragging] trên nút), màu (biến --pet-*), cỡ (--pet-scale) lớp vẽ tự đọc từ nút.
+ */
+export interface PetView {
+  readonly kind: "2d" | "3d";
+  /** Tư thế đang hiện (đã tính rê chuột: "wave"). */
+  pose(p: PetPose): void;
+  /** Nói trong `ms` mili-giây (nhắm mắt cười, khua tay); 0 = thôi nói. */
+  talk(ms: number): void;
+  /** Góc đung đưa (độ, dương = theo chiều kim đồng hồ) quanh điểm nắm ở đỉnh đầu. */
+  tilt(deg: number): void;
+  destroy(): void;
+}
+export type PetRender = "2d" | "3d";
+export const petRenderOf = (s: Settings): PetRender => (s.fabPetRender === "3d" ? "3d" : "2d");
+
+/** Lớp vẽ SVG: đặt data-pose / data-talking / --pet-tilt lên <svg> (CSS trong assets/fab.css làm phần còn lại). */
+export function svgPetView(button: HTMLElement): PetView {
+  const svg = () => button.querySelector<SVGElement>("svg.vs-pet");
+  let talkTimer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    kind: "2d",
+    pose(p) {
+      const el = svg();
+      if (el) el.dataset.pose = p;
+    },
+    talk(ms) {
+      clearTimeout(talkTimer);
+      const el = svg();
+      if (!el) return;
+      if (ms <= 0) return void delete el.dataset.talking;
+      el.dataset.talking = "";
+      talkTimer = setTimeout(() => delete el.dataset.talking, ms);
+    },
+    tilt(deg) {
+      svg()?.style.setProperty("--pet-tilt", `${deg.toFixed(2)}deg`);
+    },
+    destroy() {
+      clearTimeout(talkTimer);
+      const el = svg();
+      if (el) delete el.dataset.talking, el.style.setProperty("--pet-tilt", "0deg");
+    },
+  };
+}
+
+/** Có WebGL không (không có thì 3D tự quay về 2D). */
+export function hasWebGL() {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+/** Module 3D (entrypoints/pet3d.ts → pet3d.js): nạp lười một lần, dùng chung cho mọi nút trên trang. */
+export type Pet3DModuleApi = {
+  createFabView(button: HTMLElement, kind: PetKind): Promise<PetView>;
+} & Record<string, unknown>;
+declare global {
+  // eslint-disable-next-line no-var
+  var __vocabPet3D: Pet3DModuleApi | undefined;
+}
+let pet3dLoading: Promise<Pet3DModuleApi> | null = null;
+export function loadPet3D(): Promise<Pet3DModuleApi> {
+  pet3dLoading ??= (async () => {
+    if (!globalThis.__vocabPet3D) await import(/* @vite-ignore */ chrome.runtime.getURL("/pet3d.js"));
+    if (!globalThis.__vocabPet3D) throw new Error("pet3d.js không đăng ký module 3D");
+    return globalThis.__vocabPet3D;
+  })().catch((e) => {
+    pet3dLoading = null;
+    throw e;
+  });
+  return pet3dLoading;
+}
 
 /** Các tư thế: mỗi tư thế là một giá trị data-pose có CSS riêng trong assets/fab.css. */
 export type PetPose = "sit" | "stand" | "wave" | "sleep" | "alert";
+
+/** Pet chỉ tự ngủ sau chừng này thời gian không bị tác động (rê chuột, bấm, kéo, nhắc, nói…). */
+export const SLEEP_AFTER = 2 * 60 * 1000;
 
 /** Tư thế tự chọn khi rảnh: [tư thế, thời gian ngắn nhất, dài nhất (ms), trọng số]. */
 const IDLE: [PetPose, number, number, number][] = [
@@ -303,6 +425,17 @@ export interface PetController {
    * Dùng cho thông báo / nhắc nhở sau này, vd. pet.play("alert", 4000) khi có từ cần ôn.
    */
   play(pose: PetPose, ms?: number): void;
+  /** Bong bóng thoại cạnh con vật trong `ms` mili-giây (vd. nhắc ôn tập, sau này: hỏi nhanh một từ). */
+  say(text: string, ms: number): void;
+  /** Thôi diễn: quay về chế độ rảnh (tự đổi tư thế). */
+  free(): void;
+  /**
+   * Đổi kiểu hiển thị 2D ⇄ 3D giữ nguyên trạng thái (tư thế, đang nói, bong bóng, đung đưa, vị trí / cỡ / màu).
+   * 3D chỉ nạp khi chọn; không có WebGL hoặc lỗi thì ở lại 2D. Trả về kiểu đang hiện thật sự.
+   */
+  setRender(mode: PetRender): Promise<PetRender>;
+  /** Kiểu hiển thị đang dùng. */
+  readonly render: PetRender;
   /** Dừng mọi hẹn giờ, gỡ sự kiện (khi tắt thú cưng hoặc gỡ nút). */
   stop(): void;
 }
@@ -311,22 +444,54 @@ export interface PetController {
  * Điều khiển thú cưng trên nút nổi `button` (chứa PET_SVG; tìm lại SVG mỗi lần nên vẽ lại nút cũng không sao):
  * rảnh thì tự đổi tư thế ngẫu nhiên; rê chuột vào thì tỉnh dậy vẫy chào; play() để diễn theo yêu cầu.
  */
-export function startPet(button: HTMLElement): PetController {
+export function startPet(button: HTMLElement, register = true): PetController {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pose: PetPose = "sit";
   let hovering = false;
   let acting = false; // đang diễn theo play(): không tự đổi tư thế
+  let bubble: HTMLElement | null = null;
+  let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
+  let talkUntil = 0; // đang nói tới lúc này (performance.now)
+  let view: PetView = svgPetView(button);
+  let wantRender: PetRender = "2d";
+  let loading3d: Promise<PetRender> | null = null;
+  let stopped = false;
+  const shown = () => (hovering && !acting ? "wave" : pose);
+  /** Thay lớp vẽ: lớp mới nhận ngay trạng thái hiện tại. */
+  const setView = (v: PetView) => {
+    const old = view;
+    view = v;
+    button.dataset.render = v.kind;
+    tiltSinks.set(button, (deg) => view.tilt(deg));
+    v.pose(shown());
+    v.talk(Math.max(0, talkUntil - performance.now()));
+    v.tilt(tiltOf(button));
+    if (old !== v) old.destroy();
+  };
+  // Ngủ: chỉ khi đã yên SLEEP_AFTER ms (không rê chuột, bấm, kéo, nhắc, nói…). Bị tác động lúc đang ngủ thì thức
+  // dậy ngay và phải yên thêm SLEEP_AFTER mới ngủ lại. Vừa tải trang cũng tính là mới tác động.
+  let lastPoke = Date.now();
+  const poke = () => {
+    lastPoke = Date.now();
+    if (pose === "sleep") {
+      acting = false; // kể cả đang ngủ theo lệnh (Pet Lab): bị tác động là thức
+      show((pose = "sit"));
+      clearTimeout(timer);
+      timer = setTimeout(idle, 3000);
+    }
+  };
 
   const show = (p: PetPose) => {
-    const svg = button.querySelector<SVGElement>(".vs-pet");
-    if (svg) svg.dataset.pose = hovering && !acting ? "wave" : p;
+    pose = p;
+    view.pose(shown());
   };
   const idle = () => {
     clearTimeout(timer);
     acting = false;
     if (reduced) return show((pose = "sit"));
-    const pool = IDLE.filter(([p]) => p !== pose || p === "sit");
+    const sleepy = Date.now() - lastPoke >= SLEEP_AFTER;
+    const pool = IDLE.filter(([p]) => (p !== pose || p === "sit") && (p !== "sleep" || sleepy));
     let r = Math.random() * pool.reduce((n, [, , , w]) => n + w, 0);
     const [next, min, max] = pool.find(([, , , w]) => (r -= w) < 0) ?? pool[0]!;
     show((pose = next));
@@ -334,6 +499,7 @@ export function startPet(button: HTMLElement): PetController {
   };
   const enter = () => {
     hovering = true;
+    poke();
     show(pose);
   };
   const leave = () => {
@@ -342,20 +508,156 @@ export function startPet(button: HTMLElement): PetController {
   };
   button.addEventListener("pointerenter", enter);
   button.addEventListener("pointerleave", leave);
-  show(pose);
+  button.addEventListener("pointerdown", poke); // bấm / kéo thả
+  setView(view);
   timer = setTimeout(idle, 4000);
 
-  return {
+  const controller: PetController = {
     play(p, ms) {
+      if (p !== "sleep") lastPoke = Date.now(); // diễn (nhắc ôn tập, Pet Lab…) cũng là tác động
       clearTimeout(timer);
       acting = true;
       show((pose = p));
       if (ms) timer = setTimeout(idle, ms);
     },
+    free: () => idle(),
+    say(text, ms) {
+      bubble?.remove();
+      clearTimeout(bubbleTimer);
+      // Nói: nhắm mắt cười, gật gù, giơ tay khua (CSS theo data-talking), dài theo độ dài câu; đang ngủ thì thức dậy.
+      poke();
+      const talkMs = Math.min(ms, Math.max(600, text.length * 55));
+      talkUntil = performance.now() + talkMs;
+      view.talk(talkMs);
+      const b = document.createElement("span");
+      b.className = "vs-pet-bubble";
+      b.textContent = text;
+      // Hiện về phía có chỗ trống (nút ở nửa phải màn hình thì bong bóng bên trái và ngược lại).
+      const r = button.getBoundingClientRect();
+      b.dataset.side = r.left + r.width / 2 > innerWidth / 2 ? "left" : "right";
+      button.append(b);
+      bubble = b;
+      bubbleTimer = setTimeout(() => {
+        b.classList.add("vs-pet-bubble-out");
+        setTimeout(() => b.remove(), 250);
+        if (bubble === b) bubble = null;
+      }, ms);
+    },
+    get render() {
+      return view.kind;
+    },
+    async setRender(mode) {
+      wantRender = mode;
+      if (mode === view.kind) return mode;
+      if (mode === "2d") return setView(svgPetView(button)), "2d";
+      const kind = button.querySelector<SVGElement>("svg.vs-pet")?.dataset.pet as PetKind | undefined;
+      if (!kind || !hasWebGL()) return "2d";
+      loading3d ??= (async (): Promise<PetRender> => {
+        try {
+          const v = await (await loadPet3D()).createFabView(button, kind);
+          // Trong lúc nạp đã đổi ý / gỡ nút: bỏ lớp vừa tạo
+          if (stopped || wantRender !== "3d") return v.destroy(), view.kind;
+          setView(v);
+          return "3d";
+        } catch (e) {
+          console.warn("[Sổ từ vựng] Không bật được pet 3D, dùng 2D:", e);
+          return view.kind;
+        } finally {
+          loading3d = null;
+        }
+      })();
+      return loading3d;
+    },
     stop() {
+      stopped = true;
       clearTimeout(timer);
+      clearTimeout(bubbleTimer);
+      bubble?.remove();
+      view.destroy();
+      if (view.kind === "3d") view = svgPetView(button);
+      delete button.dataset.render;
+      tiltSinks.delete(button);
       button.removeEventListener("pointerenter", enter);
       button.removeEventListener("pointerleave", leave);
+      button.removeEventListener("pointerdown", poke);
+      if (live.pet === controller) live.pet = undefined;
     },
   };
+  if (register) live.pet = controller;
+  return controller;
+}
+
+/**
+ * Nhắc ôn tập bằng thú cưng: khi có từ đến hạn (đọc từ wordStats, không cần đọc cả sổ), con vật chuyển sang tư thế
+ * "alert" kèm bong bóng "Có N từ cần ôn" trong REMIND_SHOW ms; lúc đó bấm vào nút là mở trang ôn tập
+ * (nút mang data-remind). Kiểm tra mỗi phút và khi tab hiện lại; chỉ tab đang hiển thị mới nhắc, và cách nhau
+ * ít nhất REMIND_GAP giữa mọi tab (mốc "petRemindAt" trong storage).
+ */
+export const REMIND_GAP = 30 * 60 * 1000;
+export const REMIND_SHOW = 8000;
+export function startReminder(opts: {
+  button: HTMLElement;
+  pet: () => PetController | null;
+  enabled: () => boolean;
+  stats: () => WordStats | undefined;
+  text: (n: number) => string;
+}) {
+  let hide: ReturnType<typeof setTimeout> | undefined;
+  let busy = false;
+  // force (Pet Lab): nhắc ngay, bỏ qua giới hạn 30 phút / tab ẩn / công tắc / chưa có từ đến hạn.
+  const check = async (force = false) => {
+    if (busy || !opts.pet() || (!force && (document.visibilityState !== "visible" || !opts.enabled()))) return;
+    const n = dueCount(opts.stats());
+    if (!n && !force) return;
+    busy = true;
+    try {
+      const { petRemindAt = 0 } = await chrome.storage.local.get("petRemindAt");
+      if (!force && Date.now() - Number(petRemindAt) < REMIND_GAP) return;
+      await chrome.storage.local.set({ petRemindAt: Date.now() });
+      const pet = opts.pet();
+      if (!pet) return;
+      opts.button.dataset.remind = String(n);
+      pet.play("alert", REMIND_SHOW);
+      pet.say(opts.text(n), REMIND_SHOW);
+      clearTimeout(hide);
+      hide = setTimeout(() => delete opts.button.dataset.remind, REMIND_SHOW);
+    } finally {
+      busy = false;
+    }
+  };
+  const auto = () => check();
+  const first = setTimeout(auto, 3000);
+  const every = setInterval(auto, 60 * 1000);
+  document.addEventListener("visibilitychange", auto);
+  const remindNow = () => check(true);
+  live.remindNow = remindNow;
+  return () => {
+    if (live.remindNow === remindNow) live.remindNow = undefined;
+    clearTimeout(first);
+    clearTimeout(hide);
+    clearInterval(every);
+    document.removeEventListener("visibilitychange", auto);
+    delete opts.button.dataset.remind;
+  };
+}
+
+// ---------- Điều khiển thủ công (trang Pet Lab gửi lệnh "PET_CTRL" tới các tab) ----------
+// Mỗi bundle (script nhẹ, bảng nổi đầy đủ) có bản module riêng: pet / bộ nhắc đang chạy tự ghi vào đây.
+const live: { pet?: PetController; remindNow?: () => void } = {};
+
+export type PetCommand =
+  | { type: "PET_CTRL"; action: "play"; pose: PetPose; ms?: number }
+  | { type: "PET_CTRL"; action: "say"; text: string; ms?: number }
+  | { type: "PET_CTRL"; action: "free" }
+  | { type: "PET_CTRL"; action: "remind" };
+
+/** Chạy lệnh từ Pet Lab trên pet của trang này. Trả về false nếu trang không có pet đang chạy. */
+export function runPetCommand(cmd: PetCommand): boolean {
+  const pet = live.pet;
+  if (!pet) return false;
+  if (cmd.action === "play") pet.play(cmd.pose, cmd.ms);
+  else if (cmd.action === "say") pet.say(cmd.text, cmd.ms ?? 4000);
+  else if (cmd.action === "free") pet.free();
+  else if (cmd.action === "remind") live.remindNow ? live.remindNow() : pet.play("alert", REMIND_SHOW);
+  return true;
 }

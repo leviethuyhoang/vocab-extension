@@ -15,7 +15,7 @@
   import { Button } from "@/lib/components/ui/button";
   import { Label } from "@/lib/components/ui/label";
   import { Slider } from "@/lib/components/ui/slider";
-  import { FAB_EDGE, FAB_EDGE_MAX, fabIconOf, PET_COLORS, PET_SIZE_MAX, PET_SIZE_MIN, petColorOf, type FabIcon } from "@/lib/content/fab";
+  import { FAB_EDGE, FAB_EDGE_MAX, fabIconOf, PET_COLORS, PET_SIZE_DEFAULT, PET_SIZE_MAX, PET_SIZE_MIN, petColorOf, petRenderOf, type FabIcon, type PetRender } from "@/lib/content/fab";
   import { Switch } from "@/lib/components/ui/switch";
   import ChoiceSelect from "./ChoiceSelect.svelte";
   import GoogleCloudPanel from "./GoogleCloudPanel.svelte";
@@ -53,6 +53,8 @@
     showFab: "settings.showFabShort",
     fabSnap: "settings.fabSnapShort",
   };
+  // Bản cài từ cửa hàng có update_url trong manifest; bản nạp từ thư mục (unpacked, đang phát triển) thì không.
+  const unpacked = !("update_url" in chrome.runtime.getManifest());
   // Hai tab: "Chung" và "Thú cưng" (nút nổi trên trang web: hình, cỡ, màu, neo mép).
   let tab = $state<"general" | "pet">("general");
   const chosenAccent = $derived(isCustom ? "custom" : s.accentColor && s.accentColor in THEME_ACCENTS ? s.accentColor : "blue");
@@ -143,9 +145,9 @@
   $effect(() => {
     rate = s.speechRate ?? 1;
   });
-  let petSize = $state(100);
+  let petSize = $state(PET_SIZE_DEFAULT);
   $effect(() => {
-    petSize = s.fabPetSize ?? 100;
+    petSize = s.fabPetSize ?? PET_SIZE_DEFAULT;
   });
   let fabEdge = $state(FAB_EDGE);
   $effect(() => {
@@ -601,11 +603,26 @@
             { value: "book", label: $t("settings.fabIconBook") },
             { value: "cat", label: $t("settings.fabIconCat") },
             { value: "dog", label: $t("settings.fabIconDog") },
+            { value: "dragon", label: $t("settings.fabIconDragon") },
           ]}
           onchange={(v) => updateSettings({ fabIcon: v as FabIcon })}
         /></div>
       </div>
       {#if fabIconOf(s) !== "book"}
+        <div class={cn(rowClass, variant === "page" && "mb-1")}>
+          <Label class={labelClass} for="set-fab-render-{variant}">{$t("settings.fabPetRender")}</Label>
+          <div class="min-w-0 flex-1"><ChoiceSelect
+            id="set-fab-render-{variant}"
+            full
+            value={petRenderOf(s)}
+            options={[
+              { value: "2d", label: $t("settings.fabPetRender2d") },
+              { value: "3d", label: $t("settings.fabPetRender3d") },
+            ]}
+            onchange={(v) => updateSettings({ fabPetRender: v as PetRender })}
+          /></div>
+        </div>
+        {#if variant === "page" && petRenderOf(s) === "3d"}<p class="mb-1 text-xs text-muted-foreground">{$t("settings.fabPetRenderHint")}</p>{/if}
         <div class={cn(rowClass, variant === "page" && "mb-1")}>
           <span class={cn(labelClass, "text-sm font-medium")}>{$t("settings.fabPetSize")}</span>
           <Slider
@@ -648,7 +665,16 @@
           </div>
         </div>
       {/if}
-    {#if variant === "page"}<p class="text-xs text-muted-foreground">{$t("settings.fabIconHint")}</p>{/if}
+    {#if variant === "page"}<p class="mb-3 text-xs text-muted-foreground">{$t("settings.fabIconHint")}</p>{/if}
+    {#if fabIconOf(s) !== "book"}
+      {@render toggleRow("petRemind", $t("settings.petRemind"), $t("settings.petRemindHint"))}
+    {/if}
+    {#if unpacked}
+      <!-- Chỉ khi cài dạng unpacked (đang phát triển): trang điều khiển thú cưng thủ công (entrypoints/pet-lab) -->
+      <button type="button" class="self-start text-xs font-medium text-brand-text hover:underline" onclick={() => chrome.tabs.create({ url: chrome.runtime.getURL("pet-lab.html") })}>
+        Pet Lab (dev) — điều khiển thủ công ↗
+      </button>
+    {/if}
   </section>
 </div>
 {/if}

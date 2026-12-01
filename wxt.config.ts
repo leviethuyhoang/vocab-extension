@@ -34,7 +34,8 @@ export default defineConfig({
     ...(command === "serve" ? {} : { optional_host_permissions: ["https://*/*", "http://*/*"] }),
     // Bảng nổi đầy đủ trên trang web: content script nhẹ chỉ import file này khi người dùng cần
     // (xem entrypoints/content/index.ts), nên trang web phải tải được nó từ extension.
-    web_accessible_resources: [{ resources: ["floating-ui.js"], matches: ["<all_urls>"] }],
+    // Pet 3D (chỉ nạp khi chọn kiểu hiển thị 3D): pet3d.js + mô hình public/pets/*.glb.
+    web_accessible_resources: [{ resources: ["floating-ui.js", "pet3d.js", "pets/*.glb"], matches: ["<all_urls>"] }],
     action: {
       default_title: "__MSG_extName__",
       default_icon: {

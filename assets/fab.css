@@ -59,7 +59,7 @@
 /* Cỡ thú cưng: nút (vùng bấm) to / nhỏ theo --pet-scale (đặt từ Cài đặt), hình phóng theo, đứng trên đáy nút. */
 .vs-fab[data-icon="pet"] .vs-fab-badge {
   /* Bám cạnh tai phải của con vật (vị trí tai đổi theo cỡ). */
-  top: calc(4px * var(--pet-scale, 1) - 16px);
+  top: calc(4px * var(--pet-scale, 1) - 8px);
   right: calc(8px * var(--pet-scale, 1) - 10px);
 }
 /* Màu lông: mặc định đen trắng; Cài đặt đặt các biến này lên nút (petColorVars trong lib/content/fab.ts). */
@@ -80,6 +80,16 @@
 }
 .vs-pet * {
   transform-box: view-box;
+}
+/* Kiểu hiển thị 3D (PetView 3D, lib/pet3d/fab-view.ts): canvas cùng khung 48×56 với SVG, thay SVG tại chỗ. */
+.vs-pet-3d {
+  width: 48px;
+  height: 56px;
+  pointer-events: none;
+}
+.vs-fab:not([data-render="3d"]) .vs-pet-3d,
+.vs-fab[data-render="3d"] svg.vs-pet {
+  display: none;
 }
 .vs-pet-ear {
   fill: var(--pet-ear);
@@ -369,5 +379,149 @@
 @media (prefers-reduced-motion: reduce) {
   .vs-pet * {
     animation: none !important;
+  }
+}
+
+/* ---------- Rồng: sừng, cánh dơi, sọc bụng, mũi đuôi ---------- */
+.vs-pet-horn {
+  fill: #f5e4b3;
+  stroke: var(--pet-line);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.vs-pet-scales {
+  fill: none;
+  stroke: color-mix(in srgb, var(--pet-fur) 35%, #fff);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.vs-pet[data-pet="dragon"] .vs-pet-tail {
+  transform-origin: 31px 48.5px;
+}
+/* Cánh vỗ chậm khi rảnh, vỗ nhanh khi vui (vẫy tay / báo / bị kéo / bảng mở), cụp khi ngủ. */
+.vs-pet-wing-l {
+  transform-origin: 16px 40px;
+  animation: vs-pet-wing-l 2.8s ease-in-out infinite;
+}
+.vs-pet-wing-r {
+  transform-origin: 32px 40px;
+  animation: vs-pet-wing-r 2.8s ease-in-out infinite;
+}
+.vs-pet[data-pose="wave"] .vs-pet-wing,
+.vs-pet[data-pose="alert"] .vs-pet-wing,
+.vs-fab[aria-expanded="true"] .vs-pet-wing,
+.vs-fab[data-dragging] .vs-pet-wing {
+  animation-duration: 0.36s;
+}
+.vs-pet[data-pose="sleep"] .vs-pet-wing {
+  animation: none;
+}
+.vs-pet[data-pose="sleep"] .vs-pet-wing-l {
+  transform: rotate(18deg);
+}
+.vs-pet[data-pose="sleep"] .vs-pet-wing-r {
+  transform: rotate(-18deg);
+}
+@keyframes vs-pet-wing-l {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes vs-pet-wing-r {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(-16deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-pet-wing {
+    animation: none !important;
+  }
+}
+
+/* ---------- Bong bóng thoại cạnh thú cưng (pet.say: nhắc ôn tập…) ---------- */
+.vs-pet-bubble {
+  position: absolute;
+  bottom: 62%;
+  z-index: 1;
+  width: max-content;
+  max-width: 190px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2430;
+  font: 600 12px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.06);
+  pointer-events: none;
+  animation: vs-pet-bubble-in 0.28s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.dark .vs-pet-bubble {
+  background: #2a2d36;
+  color: #f3f4f6;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+/* Đuôi bong bóng chỉ về phía con vật */
+.vs-pet-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  rotate: 45deg;
+  border-radius: 2px;
+}
+.vs-pet-bubble[data-side="left"] {
+  right: calc(100% - 4px);
+  transform-origin: 100% 100%;
+}
+.vs-pet-bubble[data-side="left"]::after {
+  right: 10px;
+}
+.vs-pet-bubble[data-side="right"] {
+  left: calc(100% - 4px);
+  transform-origin: 0 100%;
+}
+.vs-pet-bubble[data-side="right"]::after {
+  left: 10px;
+}
+.vs-pet-bubble-out {
+  opacity: 0;
+  scale: 0.9;
+  transition: opacity 0.22s, scale 0.22s;
+}
+@keyframes vs-pet-bubble-in {
+  from { opacity: 0; scale: 0.6; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* ---------- Đang nói (pet.say): nhắm mắt cười, gật gù, giơ tay cao khua qua lại ---------- */
+.vs-pet[data-talking] .vs-pet-eyes,
+.vs-pet[data-talking] .vs-pet-closed {
+  opacity: 0;
+}
+.vs-pet[data-talking] .vs-pet-happy {
+  opacity: 1;
+}
+/* Gật gù: dùng thuộc tính rotate (tách khỏi transform của tư thế), quay quanh cổ */
+.vs-pet[data-talking] .vs-pet-head {
+  animation: vs-pet-nod 0.7s ease-in-out infinite;
+}
+/* Giơ tay phải lên cao, khua qua lại (khi ngồi / đứng; vẫy tay, báo thì tay đã giơ sẵn) */
+.vs-pet[data-talking]:is([data-pose="sit"], [data-pose="stand"]) .vs-pet-arm-r {
+  animation: vs-pet-gesture 0.45s ease-in-out infinite alternate;
+}
+@keyframes vs-pet-nod {
+  0%, 100% { rotate: 0deg; }
+  30% { rotate: -3deg; }
+  70% { rotate: 3deg; }
+}
+@keyframes vs-pet-gesture {
+  from { rotate: -105deg; }
+  to { rotate: -150deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-pet[data-talking] .vs-pet-arm-r {
+    animation: none !important;
+    rotate: -120deg;
   }
 }

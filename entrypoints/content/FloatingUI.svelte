@@ -26,7 +26,9 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import X from "@lucide/svelte/icons/x";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { flip } from "svelte/animate";
+  import { slide } from "svelte/transition";
   import AddWordForm from "@/lib/components/AddWordForm.svelte";
   import LookupCard from "./LookupCard.svelte";
   import GoogleKeyTip from "@/lib/components/GoogleKeyTip.svelte";
@@ -39,7 +41,7 @@
   import { fitsAutoLookup, pillPosition, readSelection, type Selected } from "@/lib/content/selection";
   import { openPage, send } from "@/lib/messages";
   import { get } from "svelte/store";
-  import { settings, updateSettings, words } from "@/lib/stores";
+  import { settings, updateSettings, wordStats, words } from "@/lib/stores";
   import { srsIsDue } from "@/lib/srs";
   import { bringToFront } from "@/lib/content/top-layer";
   import { applyTheme } from "@/lib/theme";
@@ -47,7 +49,7 @@
   import { searchWords } from "@/lib/search";
   import { fmt, t } from "@/lib/i18n";
   import { cn } from "@/lib/utils";
-  import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorStyle, petScale, swingPet, petSvg, placeFab, startPet, type PetController } from "@/lib/content/fab";
+  import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorStyle, petRenderOf, petScale, startReminder, swingPet, petSvg, placeFab, startPet, type PetController } from "@/lib/content/fab";
 
   let {
     host,
@@ -165,7 +167,22 @@
     void fabIcon; // đổi con vật thì khởi động lại (SVG mới)
     const p = startPet(fabEl);
     pet = p;
-    return () => (p.stop(), (pet = null));
+    void p.setRender(untrack(() => petRender));
+    // Nhắc ôn tập khi có từ đến hạn (cách nhau ≥ 30 phút giữa mọi tab: không nhắc lại ngay sau script nhẹ).
+    const stopRemind = startReminder({
+      button: fabEl,
+      pet: () => pet,
+      enabled: () => get(settings).petRemind !== false,
+      stats: () => get(wordStats),
+      text: (n) => get(t)("content.petRemind", { n }),
+    });
+    return () => (stopRemind(), p.stop(), (pet = null));
+  });
+  // Kiểu hiển thị 2D / 3D: đổi lớp vẽ tại chỗ, giữ nguyên trạng thái pet (lib/content/fab.ts → setRender)
+  const petRender = $derived(petRenderOf($settings));
+  $effect(() => {
+    const m = petRender;
+    untrack(() => void pet?.setRender(m));
   });
   let drag: { x: number; y: number; right: number; bottom: number; moved: boolean } | null = null;
   let dragging = $state(false);
@@ -213,13 +230,54 @@
       fabPos = { right: pos.right, bottom: pos.bottom };
       updateSettings({ fabPos: pos });
     }
-    else open ? (open = false) : openPanel();
+    else if (fabEl?.dataset.remind) {
+      // Đang nhắc ôn tập: bấm vào thú cưng là mở thẳng trang ôn tập.
+      delete fabEl.dataset.remind;
+      go("review.html");
+    } else open ? (open = false) : openPanel();
   }
 
   let open = $state(false);
   let query = $state("");
   let prefill: Selected | null = null; // chữ đang bôi đen lúc mở bảng, để gắn kèm câu ngữ cảnh
   let form = $state<ReturnType<typeof AddWordForm> | null>(null);
+  // Form thêm từ thu gọn mặc định; nút ＋ ở thanh dưới mở ra (trượt lên từ đáy bảng).
+  let adding = $state(false);
+  let listEl = $state<HTMLElement | null>(null);
+  // Đang lưu: id các từ đã có, để tạm ẩn thẻ mới cho tới khi chạy hiệu ứng bay lên (background có thể cập nhật
+  // danh sách trước khi form nhận kết quả).
+  let known = $state<Set<string> | null>(null);
+
+  async function toggleAdd(on = !adding) {
+    adding = on;
+    if (on) {
+      await tick();
+      form?.fill("");
+    }
+  }
+  // Thêm xong: thu form lại, thẻ từ mới bay từ đáy bảng lên đầu danh sách (các thẻ khác trượt xuống: animate:flip).
+  async function added(entry: Word, duplicate: boolean) {
+    adding = false;
+    query = "";
+    listEl?.scrollTo({ top: 0 });
+    let el: HTMLElement | null = null;
+    for (let i = 0; i < 30 && !el; i++) {
+      await tick();
+      el = listEl?.querySelector<HTMLElement>(`[data-word-id="${CSS.escape(entry.id)}"]`) ?? null;
+      if (!el) await new Promise((r) => requestAnimationFrame(r));
+    }
+    known = null;
+    if (!el || duplicate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const from = (listEl?.clientHeight ?? 300) + 40;
+    el.animate(
+      [
+        { transform: `translateY(${from}px) scale(0.92)`, opacity: 0.2 },
+        { transform: "translateY(-6px) scale(1.02)", opacity: 1, offset: 0.75 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 650, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }
 
   // Vị trí bảng tính thẳng từ vị trí nút + kích thước cửa sổ, nên luôn bám theo nút
   // (kể cả khi cài đặt đọc xong sau khi bảng đã mở, hay khi đổi kích thước cửa sổ).
@@ -231,8 +289,9 @@
     // Bảng canh mép phải theo nút; nút sát trái thì bảng canh mép trái theo nút.
     const left = clamp(right - w, 8, vw - w - 8);
     // Nút ở nửa dưới màn hình thì bảng mở lên trên, và ngược lại.
-    // Thú cưng nhô lên trên vùng bấm (đầu + huy hiệu, theo cỡ): chừa thêm chỗ để bảng không đè lên.
-    const above = usePet ? Math.round(14 * petScale($settings)) : 0;
+    // Thú cưng: đầu nằm trong vùng bấm, chỉ huy hiệu số từ có thể nhô lên trên (top = 4px × cỡ − 8px, xem fab.css):
+    // chừa đúng phần nhô đó để bảng nằm sát trên huy hiệu (cách ~6px), không cách quá xa con vật.
+    const above = usePet ? Math.max(0, Math.round(6 - 4 * petScale($settings))) : 0;
     return top > vh / 2
       ? `width:${w}px;left:${left}px;bottom:${vh - top + 8 + above}px;height:${Math.min(520, top - 16 - above)}px`
       : `width:${w}px;left:${left}px;top:${top + size + 8}px;height:${Math.min(520, vh - top - size - 16)}px`;
@@ -248,7 +307,9 @@
     // Bảng vừa nạp: chờ đọc xong cài đặt (bảng và form chỉ vẽ sau đó) rồi mới điền sẵn chữ.
     if (!get(settingsLoaded)) await new Promise<void>((r) => { const off = settingsLoaded.subscribe((v) => v && (queueMicrotask(() => off()), r())); });
     await tick();
-    form?.fill(sel?.word || ""); // có chữ bôi đen thì điền sẵn + dịch gợi ý
+    adding = !!sel?.word; // có chữ bôi đen: mở sẵn form thêm từ
+    await tick();
+    if (adding) form?.fill(sel!.word); // điền sẵn + dịch gợi ý
   }
 
   // Lưu từ trong bảng: gắn câu ngữ cảnh nếu đúng là chữ đang bôi đen, không thì gắn trang hiện tại.
@@ -386,7 +447,9 @@
             tabindex="-1"
             aria-label={$t("app.name")}
             onkeydown={(e) => {
-              if (e.key === "Escape") {
+              if (e.key !== "Escape" || e.defaultPrevented) return;
+              if (adding) adding = false; // Esc lần 1: thu gọn form thêm từ
+              else {
                 open = false;
                 fabEl?.focus();
               }
@@ -406,14 +469,16 @@
 
             <div class="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-3">
               <GoogleKeyTip />
-              <AddWordForm bind:this={form} layout="compact" {extra} onresult={(text, ok) => showToast(text, ok)} />
               <div class="relative">
                 <Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input type="search" bind:value={query} placeholder={$t("common.searchPlaceholder")} aria-label={$t("common.search")} class="h-8 pl-8 text-sm" />
               </div>
-              <ul class="scroll-area -mx-1 flex min-h-0 flex-1 flex-col gap-1.5 px-1 pb-2">
+              <ul bind:this={listEl} class="scroll-area -mx-1 flex min-h-0 flex-1 flex-col gap-1.5 px-1 pb-2">
                 {#each shown as w (w.id)}
-                  <WordCard {w} {query} ontag={(t) => go(`vocab.html?tag=${encodeURIComponent(t)}`)} onerror={(m) => showToast(m, false)} />
+                  <!-- Bọc thẻ để trượt (animate:flip) khi có từ mới chen lên đầu -->
+                  <div class="flex flex-col" data-word-id={w.id} animate:flip={{ duration: 350 }} style:opacity={known && !known.has(w.id) ? 0 : null}>
+                    <WordCard {w} {query} ontag={(t) => go(`vocab.html?tag=${encodeURIComponent(t)}`)} onerror={(m) => showToast(m, false)} />
+                  </div>
                 {:else}
                   <li class="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center text-sm text-muted-foreground">
                     <BookOpen class="size-8 opacity-40" />
@@ -427,9 +492,31 @@
               </ul>
             </div>
 
-            <footer class="flex items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
-              <Button variant="ghost" size="xs" class="-ml-2 text-muted-foreground" onclick={hideFab}><EyeOff /> {$t("content.hideFab")}</Button>
-              <Button variant="link" size="xs" class="h-auto px-0 text-brand-text" onclick={() => go("vocab.html")}>
+            {#if adding}
+              <!-- Form thêm từ: trượt lên từ đáy bảng (nút ＋ ở thanh dưới) -->
+              <div class="border-t bg-background px-3 pt-3 pb-2" transition:slide={{ duration: 200 }}>
+                <AddWordForm
+                  bind:this={form}
+                  layout="compact"
+                  {extra}
+                  onsubmitting={() => (known = new Set($words.map((w) => w.id)))}
+                  onadded={added}
+                  onresult={(text, ok) => (ok || (known = null), showToast(text, ok))}
+                />
+              </div>
+            {/if}
+
+            <footer class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+              <Button variant="ghost" size="xs" class="-ml-2 justify-self-start text-muted-foreground" onclick={hideFab}><EyeOff /> {$t("content.hideFab")}</Button>
+              <button
+                type="button"
+                class="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:bg-brand-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                aria-label={adding ? $t("content.addClose") : $t("content.addOpen")}
+                data-tip={adding ? $t("content.addClose") : $t("content.addOpen")}
+                aria-expanded={adding}
+                onclick={() => toggleAdd()}
+              ><Plus class={cn("size-4 transition-transform duration-200", adding && "rotate-45")} /></button>
+              <Button variant="link" size="xs" class="h-auto justify-self-end px-0 text-brand-text" onclick={() => go("vocab.html")}>
                 {$t("common.openFull")} <ExternalLink />
               </Button>
             </footer>

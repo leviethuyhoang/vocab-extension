@@ -6,6 +6,7 @@ import css from "@/assets/content.css?inline";
 import { mount } from "svelte";
 import { selectionForMessage } from "@/lib/content/selection";
 import { setupTopLayer } from "@/lib/content/top-layer";
+import { runPetCommand, type PetCommand } from "@/lib/content/fab";
 import FloatingUI, { type InitialAction } from "./content/FloatingUI.svelte";
 
 declare global {
@@ -47,6 +48,7 @@ export default defineUnlistedScript(() => {
     // Lệnh từ background: lấy chữ đang bôi đen (menu chuột phải, phím tắt), hiện thông báo.
     chrome.runtime.onMessage.addListener((msg: { type?: string; text?: string; ok?: boolean }, _sender, sendResponse) => {
       if (msg?.type === "GET_SELECTION") sendResponse(selectionForMessage(host));
+      else if (msg?.type === "PET_CTRL") sendResponse({ ok: runPetCommand(msg as unknown as PetCommand) }); // Pet Lab
       else if (msg?.type === "SHOW_TOAST") {
         showToast?.(String(msg.text || ""), msg.ok !== false);
       }

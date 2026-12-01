@@ -7,7 +7,8 @@
 // Các hàm getWords / setWords giữ nguyên cách dùng cũ (lấy cả sổ → sửa → ghi lại): setWords tự so với bản
 // đã lưu (giữ trong bộ nhớ của service worker) để chỉ ghi những từ thay đổi, xoá những từ bị bỏ.
 // Sổ cũ dạng "words" được tự chuyển sang cách lưu mới ở lần đọc đầu tiên.
-import { STATS_KEY, WORD_IDS_KEY, WORD_PREFIX, type WordStats } from "../word-keys";
+import { STATS_KEY, STATS_NEXT, WORD_IDS_KEY, WORD_PREFIX, type WordStats } from "../word-keys";
+import { srsIsDue } from "../srs";
 import type { Settings, Word } from "../types";
 
 const LEGACY_KEY = "words";
@@ -30,6 +31,20 @@ function canon(value: unknown): string {
     v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]])) : v
   );
 }
+
+/** Tóm tắt nhỏ cho nút nổi: tổng số từ + từ đến hạn ôn (cách tính giống huy hiệu "Ôn tập": từ có nghĩa). */
+function statsOf(words: Word[], now = Date.now()): WordStats {
+  let due = 0;
+  const next: number[] = [];
+  for (const w of words) {
+    if (!w.meaning) continue;
+    if (srsIsDue(w, now)) due++;
+    else next.push(w.review!.due);
+  }
+  next.sort((a, b) => a - b);
+  return { total: words.length, due, next: next.slice(0, STATS_NEXT) };
+}
+let statsJson = "";
 
 // ---------- Bản đã lưu, giữ trong bộ nhớ ----------
 let ids: string[] | null = null; // thứ tự các từ
@@ -56,8 +71,9 @@ async function load() {
     const keep = new Set(ids);
     const orphans = Object.keys(all).filter((k) => k.startsWith(WORD_PREFIX) && !keep.has(k.slice(WORD_PREFIX.length)));
     if (orphans.length) await chrome.storage.local.remove(orphans);
-    const stats = all[STATS_KEY] as WordStats | undefined;
-    if (stats?.total !== ids.length) await chrome.storage.local.set({ [STATS_KEY]: { total: ids.length } satisfies WordStats });
+    const stats = statsOf(ids.map((id) => all[WORD_PREFIX + id] as Word));
+    statsJson = JSON.stringify(stats);
+    if (JSON.stringify(all[STATS_KEY]) !== statsJson) await chrome.storage.local.set({ [STATS_KEY]: stats });
   })().finally(() => (loading = null));
   await loading;
 }
@@ -67,8 +83,10 @@ async function write(words: Word[], all = false) {
   const prevIds = ids ?? [];
   const next = new Map<string, string>();
   const changes: Record<string, unknown> = {};
+  const kept: Word[] = [];
   for (const w of words) {
     if (next.has(w.id)) continue; // trùng id (dữ liệu hỏng): giữ bản đầu
+    kept.push(w);
     // Đường tắt: từ đọc ra bằng getWords (đã xếp trường) mà không bị sửa thì JSON.stringify trùng y bản đã lưu,
     // khỏi phải sắp xếp trường lại. Chỉ từ mới / đã sửa mới tính canon().
     const plain = JSON.stringify(w);
@@ -79,18 +97,24 @@ async function write(words: Word[], all = false) {
   const nextIds = [...next.keys()];
   const orderChanged = all || nextIds.length !== prevIds.length || nextIds.some((id, i) => id !== prevIds[i]);
   if (orderChanged) changes[WORD_IDS_KEY] = nextIds;
-  if (all || nextIds.length !== prevIds.length) changes[STATS_KEY] = { total: nextIds.length } satisfies WordStats;
+  // Tóm tắt: ghi khi đổi (thêm / xoá từ, chấm thẻ ôn, sửa nghĩa…).
+  const stats = statsOf(kept);
+  const sj = JSON.stringify(stats);
+  if (all || sj !== statsJson) changes[STATS_KEY] = stats;
   const removed = prevIds.filter((id) => !next.has(id)).map((id) => WORD_PREFIX + id);
 
   // Cập nhật bản nhớ tạm TRƯỚC khi ghi, để sự kiện onChanged của chính lần ghi này không bị coi là "ghi từ nơi khác".
   const before = { ids, saved };
   ids = nextIds;
   saved = next;
+  const beforeStats = statsJson;
+  statsJson = sj;
   try {
     if (Object.keys(changes).length) await chrome.storage.local.set(changes);
     if (removed.length) await chrome.storage.local.remove(removed);
   } catch (e) {
     ({ ids, saved } = before); // ghi lỗi: giữ bản cũ
+    statsJson = beforeStats;
     throw e;
   }
 }

@@ -8,7 +8,7 @@
 import "@/assets/content-lite.css";
 import { fitsAutoLookup, pillPosition, readSelection, selectionForMessage, type Selected } from "@/lib/content/selection";
 import { bringToFront, setupTopLayer } from "@/lib/content/top-layer";
-import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorVars, petScale, swingPet, petSvg, placeFab as fabPlacement, startPet, type PetController } from "@/lib/content/fab";
+import { createFollower, droppedFab, fabIconOf, fabSize, grabByHead, petColorVars, petScale, runPetCommand, startReminder, swingPet, type PetCommand, petRenderOf, petSvg, placeFab as fabPlacement, startPet, type PetController } from "@/lib/content/fab";
 import { applyTheme, THEMES } from "@/lib/theme";
 import type { ResolvedTheme, Settings } from "@/lib/types";
 import { STATS_KEY, type WordStats } from "@/lib/word-keys";
@@ -18,8 +18,8 @@ const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min)
 
 // Chữ trên giao diện nhẹ (chỉ vài câu, không nạp cả từ điển i18n).
 const TEXT = {
-  vi: { lookup: "Tra", save: "Lưu từ", fab: "Sổ từ vựng (kéo để di chuyển)", name: "Sổ từ vựng" },
-  en: { lookup: "Look up", save: "Save", fab: "Vocab Notebook (drag to move)", name: "Vocab Notebook" },
+  vi: { lookup: "Tra", save: "Lưu từ", fab: "Sổ từ vựng (kéo để di chuyển)", name: "Sổ từ vựng", remind: "Có {n} từ cần ôn — bấm vào mình để ôn nhé!" },
+  en: { lookup: "Look up", save: "Save", fab: "Vocab Notebook (drag to move)", name: "Vocab Notebook", remind: "{n} words to review — tap me to start!" },
 };
 const localeOf = (s: Settings) => {
   if (s.language === "vi" || s.language === "en") return s.language;
@@ -39,6 +39,7 @@ export default defineContentScript({
   async main(ctx) {
     let settings: Settings = {};
     let total = 0;
+    let stats: WordStats | undefined;
     let host: HTMLElement | null = null;
     let wrap!: HTMLDivElement;
     let pill!: HTMLDivElement;
@@ -102,6 +103,8 @@ export default defineContentScript({
         pet?.stop();
         pet = icon === "book" ? null : startPet(fab);
       }
+      // Kiểu hiển thị 2D / 3D: đổi lớp vẽ, giữ nguyên tư thế / bong bóng / vị trí (3D chỉ nạp khi chọn)
+      void pet?.setRender(petRenderOf(settings));
       badge.textContent = total > 99 ? "99+" : String(total);
       badge.hidden = !total;
       const { right, bottom } = fabPlacement(settings, viewW(), viewH());
@@ -118,12 +121,16 @@ export default defineContentScript({
     };
     const data = await chrome.storage.local.get(["settings", STATS_KEY]);
     settings = (data.settings as Settings) || {};
-    total = (data[STATS_KEY] as WordStats | undefined)?.total ?? 0;
+    stats = data[STATS_KEY] as WordStats | undefined;
+    total = stats?.total ?? 0;
     render();
     const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area !== "local" || handedOff) return;
       if (changes.settings) settings = (changes.settings.newValue as Settings) || {};
-      if (changes[STATS_KEY]) total = (changes[STATS_KEY].newValue as WordStats | undefined)?.total ?? 0;
+      if (changes[STATS_KEY]) {
+        stats = changes[STATS_KEY].newValue as WordStats | undefined;
+        total = stats?.total ?? 0;
+      }
       if (changes.settings || changes[STATS_KEY]) render();
     };
     chrome.storage.onChanged.addListener(onStorage);
@@ -235,14 +242,29 @@ export default defineContentScript({
         fabPos = { right: pos.right, bottom: pos.bottom };
         placeFab();
         chrome.storage.local.get("settings").then(({ settings: cur = {} }) => chrome.storage.local.set({ settings: { ...(cur as Settings), fabPos: pos } }));
+      } else if (fab.dataset.remind) {
+        // Đang nhắc ôn tập: bấm vào thú cưng là mở thẳng trang ôn tập.
+        delete fab.dataset.remind;
+        chrome.runtime.sendMessage({ type: "OPEN_FULL", path: "review.html" });
       } else handoff({ type: "panel" });
     };
+    // Thú cưng nhắc ôn tập khi có từ đến hạn (lib/content/fab.ts → startReminder).
+    cleanups.push(
+      startReminder({
+        button: fab,
+        pet: () => pet,
+        enabled: () => settings.petRemind !== false && settings.showFab !== false,
+        stats: () => stats,
+        text: (n) => TEXT[localeOf(settings)].remind.replace("{n}", String(n)),
+      })
+    );
     fab.addEventListener("pointerup", () => endDrag(true));
     fab.addEventListener("pointercancel", () => endDrag(false));
 
     // ---------- Lệnh từ background ----------
     function onMessage(msg: { type?: string; text?: string; ok?: boolean }, _sender: unknown, sendResponse: (r: unknown) => void) {
       if (msg?.type === "GET_SELECTION") sendResponse(selectionForMessage(host));
+      else if (msg?.type === "PET_CTRL") sendResponse({ ok: runPetCommand(msg as unknown as PetCommand) });
       else if (msg?.type === "SHOW_TOAST") {
         handoff({ type: "toast", text: String(msg.text || ""), ok: msg.ok !== false });
       }

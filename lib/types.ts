@@ -97,13 +97,17 @@ export interface Settings {
   /** Khoảng cách (px) từ nút nổi tới mép màn hình khi neo (mặc định 16). */
   fabEdge?: number;
   /** Hình nút nổi: thú cưng có hoạt hình ("cat", "dog"; mặc định mèo) hoặc nút tròn icon sổ ("book"). */
-  fabIcon?: "cat" | "dog" | "book";
+  fabIcon?: "cat" | "dog" | "dragon" | "book";
   /** Cỡ thú cưng trên nút nổi, % so với cỡ gốc (70–200, mặc định 100). */
   fabPetSize?: number;
   /** Màu lông thú cưng: "black" (đen trắng, mặc định), "orange", "tan", "gray", "accent" (theo màu nhấn), "custom". */
   fabPetColor?: string;
   /** Màu lông tự chọn (#rrggbb) khi fabPetColor = "custom". */
   fabPetCustom?: string;
+  /** Kiểu hiển thị thú cưng: "2d" (SVG, mặc định) hoặc "3d" (Three.js, chỉ nạp khi chọn; không có WebGL thì về 2D). */
+  fabPetRender?: "2d" | "3d";
+  /** Thú cưng nhắc ôn tập khi có từ đến hạn (mặc định bật). */
+  petRemind?: boolean;
   /** Cũ (đã thay bằng fabIcon): false = nút tròn icon sổ. */
   fabPet?: boolean;
   autoTranslate?: boolean;

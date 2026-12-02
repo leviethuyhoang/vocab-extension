@@ -167,14 +167,28 @@ export async function patchWord(id: string | undefined, fn: (w: Word) => boolean
   const json = id ? saved.get(id) : undefined;
   if (!id || !json) return undefined;
   const w = JSON.parse(json) as Word;
+  const hadMeaning = !!w.meaning;
+  const prevDue = w.review?.due;
   if (fn(w) === false) return undefined;
   const next = canon(w);
   if (next !== json) {
     saved.set(id, next); // trước khi ghi (xem write())
+    const changes: Record<string, unknown> = { [WORD_PREFIX + id]: w };
+    const beforeStats = statsJson;
+    // Chỉ tính lại wordStats khi sửa nghĩa hoặc lịch ôn (không tốn công khi chỉ cập nhật ảnh / từ điển).
+    if (!!w.meaning !== hadMeaning || w.review?.due !== prevDue) {
+      const stats = statsOf(ids!.map((k) => JSON.parse(saved.get(k)!) as Word));
+      const sj = JSON.stringify(stats);
+      if (sj !== statsJson) {
+        statsJson = sj;
+        changes[STATS_KEY] = stats;
+      }
+    }
     try {
-      await chrome.storage.local.set({ [WORD_PREFIX + id]: w });
+      await chrome.storage.local.set(changes);
     } catch (e) {
       saved.set(id, json);
+      statsJson = beforeStats;
       throw e;
     }
   }

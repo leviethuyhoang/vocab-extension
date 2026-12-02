@@ -558,14 +558,19 @@ export function petPoof(button: HTMLElement) {
   );
 }
 
-/** Có WebGL không (không có thì 3D tự quay về 2D). */
+let webglSupported: boolean | undefined;
+/** Có WebGL không (không có thì 3D tự quay về 2D). Nhớ kết quả và giải phóng context ngay để không tốn slot WebGL. */
 export function hasWebGL() {
+  if (webglSupported !== undefined) return webglSupported;
   try {
     const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    webglSupported = !!gl;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
-    return false;
+    webglSupported = false;
   }
+  return webglSupported;
 }
 /** Module 3D (entrypoints/pet3d.ts → pet3d.js): nạp lười một lần, dùng chung cho mọi nút trên trang. */
 export type Pet3DModuleApi = {
@@ -614,8 +619,9 @@ export interface PetController {
   /**
    * Đổi kiểu hiển thị 2D ⇄ 3D giữ nguyên trạng thái (tư thế, đang nói, bong bóng, đung đưa, vị trí / cỡ / màu).
    * 3D chỉ nạp khi chọn; không có WebGL hoặc lỗi thì ở lại 2D. Trả về kiểu đang hiện thật sự.
+   * `animate`: false khi khởi tạo lần đầu / đổi con vật (tránh hiệu ứng khói nổ lúc mới tải trang hoặc nổ kép).
    */
-  setRender(mode: PetRender): Promise<PetRender>;
+  setRender(mode: PetRender, animate?: boolean): Promise<PetRender>;
   /** Kiểu hiển thị đang dùng. */
   readonly render: PetRender;
   /** Dừng mọi hẹn giờ, gỡ sự kiện (khi tắt thú cưng hoặc gỡ nút). */
@@ -637,13 +643,14 @@ export function startPet(button: HTMLElement, register = true): PetController {
   let talkUntil = 0; // đang nói tới lúc này (performance.now)
   let view: PetView = svgPetView(button);
   let wantRender: PetRender = "2d";
+  let wantAnimate = false;
   let loading3d: Promise<PetRender> | null = null;
   let stopped = false;
   const shown = () => (hovering && !acting ? "wave" : pose);
   /** Thay lớp vẽ: lớp mới nhận ngay trạng thái hiện tại. */
-  const setView = (v: PetView) => {
+  const setView = (v: PetView, animate = false) => {
     const old = view;
-    if (old !== v) petPoof(button);
+    if (old !== v && animate) petPoof(button);
     view = v;
     button.dataset.render = v.kind;
     tiltSinks.set(button, (deg) => view.tilt(deg));
@@ -753,10 +760,11 @@ export function startPet(button: HTMLElement, register = true): PetController {
     get render() {
       return view.kind;
     },
-    async setRender(mode) {
+    async setRender(mode, animate = true) {
       wantRender = mode;
       if (mode === view.kind) return mode;
-      if (mode === "2d") return setView(svgPetView(button)), "2d";
+      if (mode === "2d") return setView(svgPetView(button), animate), "2d";
+      wantAnimate = loading3d ? wantAnimate || animate : animate;
       const kind = button.querySelector<SVGElement>("svg.vs-pet")?.dataset.pet as PetKind | undefined;
       if (!kind || !hasWebGL()) return "2d";
       loading3d ??= (async (): Promise<PetRender> => {
@@ -764,13 +772,14 @@ export function startPet(button: HTMLElement, register = true): PetController {
           const v = await (await loadPet3D()).createFabView(button, kind);
           // Trong lúc nạp đã đổi ý / gỡ nút: bỏ lớp vừa tạo
           if (stopped || wantRender !== "3d") return v.destroy(), view.kind;
-          setView(v);
+          setView(v, wantAnimate);
           return "3d";
         } catch (e) {
           console.warn("[Sổ từ vựng] Không bật được pet 3D, dùng 2D:", e);
           return view.kind;
         } finally {
           loading3d = null;
+          wantAnimate = false;
         }
       })();
       return loading3d;

@@ -155,22 +155,24 @@
     if (current.dir === "meaning" && autoSpeak) speak(w.word, w.id);
   }
 
-  async function rate(rating: Rating) {
+  function rate(rating: Rating) {
     if (!flipped || !current) return;
     const card = current;
-    queue = queue.slice(1);
+    const rest = queue.slice(1);
     if (!first.has(card.id)) first.set(card.id, rating);
-    const res = await send({ type: "REVIEW_RESULT", id: card.id, rating });
-    if (!res.ok) toast.error($t("review.saveFailed"));
     if (rating === "again" && (repeats.get(card.id) || 0) < 2) {
       // Quên: hỏi lại sau vài thẻ nữa trong chính lượt này (tối đa 2 lần).
       repeats.set(card.id, (repeats.get(card.id) || 0) + 1);
-      const at = Math.min(3, queue.length);
-      queue = [...queue.slice(0, at), card, ...queue.slice(at)];
+      const at = Math.min(3, rest.length);
+      queue = [...rest.slice(0, at), card, ...rest.slice(at)];
     } else {
+      queue = rest;
       done++;
     }
-    showCard();
+    showCard(); // đặt flipped = false ngay lập tức: tránh chấm đúp thẻ kế tiếp hoặc nháy trống
+    send({ type: "REVIEW_RESULT", id: card.id, rating }).then((res) => {
+      if (!res.ok) toast.error($t("review.saveFailed"));
+    });
   }
 
   function finish() {

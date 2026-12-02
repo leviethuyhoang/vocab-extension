@@ -77,15 +77,17 @@
     preview = p;
     if (previewShown) petPoof(previewEl);
     previewShown = true;
-    p.setRender(untrack(() => render)).then((r) => (renderShown = r));
+    p.setRender(untrack(() => render), false).then((r) => (renderShown = r));
     return () => (p.stop(), (preview = null));
   });
   // Kiểu hiển thị 2D / 3D (cài đặt thật): đổi lớp vẽ tại chỗ, giữ nguyên tư thế / bong bóng đang hiện
   const render = $derived(petRenderOf(s));
   let renderShown = $state<"2d" | "3d">("2d");
+  let prevRender: ReturnType<typeof petRenderOf> | undefined;
   $effect(() => {
     const m = render;
-    untrack(() => preview?.setRender(m).then((r) => (renderShown = r)));
+    if (prevRender !== undefined && prevRender !== m) untrack(() => preview?.setRender(m, true).then((r) => (renderShown = r)));
+    prevRender = m;
   });
 
   // ---------- Gửi lệnh ----------

@@ -42,7 +42,6 @@ export function recordClip(stream: MediaStream, { maxMs = 6000, silenceMs = 1300
   let heardVoice = false;
   let measured = false;
   let quietSince = 0;
-  let raf = 0;
 
   const stop = () => {
     if (recorder.state === "recording") recorder.stop();
@@ -64,13 +63,14 @@ export function recordClip(stream: MediaStream, { maxMs = 6000, silenceMs = 1300
       if (now - quietSince > silenceMs) return stop();
     }
     if (now - startedAt > maxMs) return stop();
-    raf = requestAnimationFrame(loop);
   };
+  // Dùng setInterval thay cho requestAnimationFrame để vẫn đo âm lượng và tự dừng được trong offscreen document (trang ẩn).
+  const timer = setInterval(loop, 50);
 
   const done = new Promise<Clip>((resolve) => {
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     recorder.onstop = () => {
-      cancelAnimationFrame(raf);
+      clearInterval(timer);
       stream.getTracks().forEach((t) => t.stop());
       ctx.close().catch(() => {});
       onLevel?.(0);

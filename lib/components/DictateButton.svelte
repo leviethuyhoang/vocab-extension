@@ -2,15 +2,14 @@
   // Nút micro nằm trong ô nhập: bấm rồi nói, chữ nghe được điền vào ô (form thêm từ: ô "Từ mới" và "Nghĩa").
   //   - Có Google API key và đã bật Speech-to-Text API: ghi âm rồi gửi Google (chính xác, theo đúng ngôn ngữ của ô).
   //   - Không có: dùng nhận diện giọng nói có sẵn của Chrome (Web Speech API), miễn phí, hiện chữ ngay khi đang nói.
-  // Micro chỉ dùng được trong trang của extension. Popup không tự hỏi quyền micro được, nên lần đầu sẽ mở
-  // trang sổ (vocab.html#mic) để cấp quyền một lần; sau đó popup dùng được luôn.
-  // Không hiện trên bảng nổi trong trang web (micro sẽ bị hỏi quyền dưới tên trang web đó).
+  // Trên trang sổ: gọi micro trực tiếp. Trên bảng nổi ở trang web: chạy qua offscreen document của extension
+  // để dùng chung quyền micro đã cấp 1 lần ở vocab.html#mic (không hỏi quyền dưới tên trang web đang xem).
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mic from "@lucide/svelte/icons/mic";
   import Square from "@lucide/svelte/icons/square";
   import { onDestroy } from "svelte";
   import { t } from "@/lib/i18n";
-  import { send } from "@/lib/messages";
+  import { openPage, send } from "@/lib/messages";
   import { MicError, openMic, recordClip } from "@/lib/mic";
   import { googleApis, settings } from "@/lib/stores";
   import { cn } from "@/lib/utils";
@@ -52,28 +51,34 @@
   // Cài đặt → Ghi âm & nhận diện giọng nói: auto (Google nếu dùng được, không thì Chrome) · google · chrome.
   const googleOk = $derived($googleApis.stt === "ok" || $googleApis.stt === "unknown");
   const useGoogle = $derived($settings.sttEngine === "chrome" ? false : googleOk || !SpeechRec);
-  const available = $derived(inExtension && $settings.dictateOn !== false && (useGoogle ? googleOk : !!SpeechRec));
+  const available = $derived($settings.dictateOn !== false && (useGoogle ? googleOk : !!SpeechRec));
 
   let phase = $state<"idle" | "listening" | "working">("idle");
   let level = $state(0);
   let stopFn: (() => void) | null = null;
+  let cleanupOffscreen: (() => void) | null = null;
 
-  onDestroy(() => stopFn?.());
+  onDestroy(() => {
+    stopFn?.();
+    cleanupOffscreen?.();
+  });
 
   function fail(e: unknown) {
     phase = "idle";
+    level = 0;
     stopFn = null;
+    cleanupOffscreen?.();
     const kind = e instanceof MicError ? e.kind : String((e as { error?: string })?.error || "");
     if (kind === "denied" || kind === "not-allowed" || kind === "service-not-allowed") {
-      if (isPopup) {
-        // Popup không hiện được hộp hỏi quyền: mở trang sổ để cấp quyền micro một lần.
-        chrome.tabs.create({ url: chrome.runtime.getURL("vocab.html#mic") });
+      if (isPopup || !inExtension) {
+        // Popup và bảng nổi (offscreen) không tự hiện hộp hỏi quyền: mở trang sổ để cấp quyền micro một lần.
+        void openPage("vocab.html#mic");
         onerror?.($t("dictate.grantInTab"));
       } else onerror?.($t("pron.micDenied"));
     } else if (kind === "missing" || kind === "audio-capture") onerror?.($t("pron.micMissing"));
     else if (kind === "no-speech" || kind === "aborted") onerror?.($t("dictate.nothing"));
     else if (kind === "network") onerror?.($t("dictate.network"));
-    else onerror?.(e instanceof Error ? e.message : kind || $t("common.unknownError"));
+    else onerror?.(e instanceof Error ? e.message : (e as { message?: string })?.message || kind || $t("common.unknownError"));
   }
 
   async function startGoogle() {
@@ -122,12 +127,51 @@
     rec.start();
   }
 
+  async function startViaOffscreen() {
+    const id = crypto.randomUUID();
+    const onMsg = (msg: { type?: string; id?: string; event?: string; level?: number; text?: string; kind?: string; message?: string }) => {
+      if (msg?.type !== "DICTATE_EVENT" || msg.id !== id) return;
+      if (msg.event === "listening") phase = "listening";
+      else if (msg.event === "level") level = Number(msg.level) || 0;
+      else if (msg.event === "interim") oninterim?.(String(msg.text || ""));
+      else if (msg.event === "working") (phase = "working"), (level = 0);
+      else if (msg.event === "result") {
+        cleanupOffscreen?.();
+        stopFn = null;
+        phase = "idle";
+        level = 0;
+        if (msg.text) onresult(msg.text);
+        else onerror?.($t("dictate.nothing"));
+      } else if (msg.event === "error") {
+        fail({ error: msg.kind || "", message: msg.message || "" });
+      }
+    };
+    chrome.runtime.onMessage.addListener(onMsg);
+    cleanupOffscreen = () => {
+      chrome.runtime.onMessage.removeListener(onMsg);
+      cleanupOffscreen = null;
+    };
+    stopFn = () => {
+      void send({ type: "DICTATE_STOP", id });
+    };
+    phase = "listening";
+    const res = await send<{ ok: boolean; error?: string }>({
+      type: "DICTATE_START",
+      id,
+      mode: useGoogle ? "google" : "chrome",
+      lang,
+      silenceMs: $settings.sttSilence ?? 1300,
+    });
+    if (!res.ok) fail(new Error(res.error || $t("common.unknownError")));
+  }
+
   async function toggle(e: MouseEvent) {
     e.preventDefault();
     if (phase === "listening") return stopFn?.();
     if (phase !== "idle") return;
     try {
-      if (useGoogle) await startGoogle();
+      if (!inExtension) await startViaOffscreen();
+      else if (useGoogle) await startGoogle();
       else startChrome();
     } catch (err) {
       fail(err);

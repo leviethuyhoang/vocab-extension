@@ -8,7 +8,7 @@ import { importImage, pendingImages, clearPendingImages, findImage, migrateCandi
 import { onLocaleChange, tr } from "@/lib/i18n/bg";
 import type { Result, SaveData } from "@/lib/types";
 import { enrichMissing } from "@/lib/background/dictionary";
-import { speakWord } from "@/lib/background/speech";
+import { ensureOffscreen, speakWord } from "@/lib/background/speech";
 import { fillMeaning, testTranslate, translateDetailed, translateText } from "@/lib/background/translate";
 import {
   bulkTags,
@@ -17,6 +17,7 @@ import {
   deleteWords,
   importWords,
   renameTag,
+  restoreWords,
   reviewResult,
   saveWord,
   updateWord,
@@ -83,8 +84,16 @@ export default defineBackground(() => {
   // ---------- Lệnh từ popup, các trang và bảng nổi ----------
   type Msg = Record<string, any>;
   const googleKey = async () => (await getSettings()).googleApiKey?.trim() || "";
+  // Phiên nhập bằng giọng nói qua offscreen cho bảng nổi trên trang web (lưu tab đang nghe để chuyển kết quả về).
+  let dictateTab: { id: string; tabId: number; lang: string } | null = null;
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    if (dictateTab?.tabId !== tabId) return;
+    const id = dictateTab.id;
+    dictateTab = null;
+    chrome.runtime.sendMessage({ target: "offscreen", type: "DICTATE_STOP", id }).catch(() => {});
+  });
 
-  const handlers: Record<string, (msg: Msg) => Promise<unknown>> = {
+  const handlers: Record<string, (msg: Msg, sender: chrome.runtime.MessageSender) => Promise<unknown>> = {
     // ---------- Sổ từ vựng (lib/background/vocab.ts) ----------
     SAVE_WORD: (m) => saveWord(m.data),
     UPDATE_WORD: (m) => updateWord(m.id, m.changes || {}),
@@ -92,6 +101,7 @@ export default defineBackground(() => {
     DELETE_MANY: (m) => deleteWords(Array.isArray(m.ids) ? m.ids : []),
     DELETE_ALL: () => deleteAllWords(),
     IMPORT: (m) => importWords(m.words),
+    RESTORE_WORDS: (m) => restoreWords(m.words),
     TAGS_BULK: (m) => bulkTags(m),
     TAG_RENAME: (m) => renameTag(m),
     TAG_DELETE: (m) => deleteTag(m),
@@ -151,6 +161,50 @@ export default defineBackground(() => {
       const text = await dictate({ audio: String(m.audio || ""), languageCode: String(m.lang || "en-US"), seconds: Number(m.seconds) || 1, apiKey: await googleKey() });
       return { ok: true, text };
     },
+    // Nhập bằng giọng nói từ bảng nổi trên trang web: chạy qua offscreen document để dùng chung quyền micro của extension.
+    DICTATE_START: async (m, sender) => {
+      if (sender.tab?.id == null) return { ok: false, error: "No tab" };
+      const id = String(m.id || "");
+      const lang = String(m.lang || "en-US");
+      dictateTab = { id, tabId: sender.tab.id, lang };
+      await ensureOffscreen();
+      return chrome.runtime.sendMessage({ target: "offscreen", type: "DICTATE_START", id, mode: m.mode, lang, silenceMs: m.silenceMs });
+    },
+    DICTATE_STOP: async (m) => {
+      chrome.runtime.sendMessage({ target: "offscreen", type: "DICTATE_STOP", id: m.id }).catch(() => {});
+      return { ok: true };
+    },
+    DICTATE_EVENT: async (m) => {
+      const session = dictateTab && dictateTab.id === m.id ? dictateTab : null;
+      if (!session) return { ok: false };
+      const sendToTab = (payload: Record<string, unknown>) =>
+        chrome.tabs.sendMessage(session.tabId, { type: "DICTATE_EVENT", id: session.id, ...payload }).catch(() => {
+          chrome.runtime.sendMessage({ target: "offscreen", type: "DICTATE_STOP", id: session.id }).catch(() => {});
+          if (dictateTab?.id === session.id) dictateTab = null;
+        });
+      if (m.event === "recorded") {
+        await sendToTab({ event: "working" });
+        try {
+          const text = await dictate({
+            audio: String(m.audio || ""),
+            languageCode: session.lang,
+            seconds: Number(m.seconds) || 1,
+            apiKey: await googleKey(),
+          });
+          await sendToTab({ event: "result", text });
+        } catch (e) {
+          await sendToTab({ event: "error", message: (e as Error)?.message || String(e) });
+        } finally {
+          if (dictateTab?.id === session.id) dictateTab = null;
+        }
+        return { ok: true };
+      }
+      await sendToTab({ event: m.event, level: m.level, text: m.text, kind: m.kind, message: m.message });
+      if (m.event === "result" || m.event === "error") {
+        if (dictateTab?.id === session.id) dictateTab = null;
+      }
+      return { ok: true };
+    },
 
     // ---------- Ảnh minh hoạ (lib/background/images.ts) ----------
     GET_IMAGE: (m) => getImageDataUrl(m.id).then((dataUrl) => ({ ok: !!dataUrl, dataUrl })),
@@ -174,11 +228,11 @@ export default defineBackground(() => {
     },
   };
 
-  chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((msg: Msg, sender, sendResponse) => {
     if (msg?.target === "offscreen") return false; // tin dành cho offscreen document
     const handler = handlers[msg?.type];
     if (!handler) return false;
-    handler(msg)
+    handler(msg, sender)
       .then(sendResponse)
       .catch((e) => sendResponse({ ok: false, error: (e as Error)?.message || String(e) }));
     return true; // giữ kênh mở cho phản hồi bất đồng bộ

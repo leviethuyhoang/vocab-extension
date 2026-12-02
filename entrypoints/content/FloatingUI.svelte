@@ -170,7 +170,7 @@
     pet = p;
     if (petShown) petPoof(fabEl);
     petShown = true;
-    void p.setRender(untrack(() => petRender));
+    void p.setRender(untrack(() => petRender), false);
     // Nhắc ôn tập khi có từ đến hạn (cách nhau ≥ 30 phút giữa mọi tab: không nhắc lại ngay sau script nhẹ).
     const stopRemind = startReminder({
       button: fabEl,
@@ -183,9 +183,11 @@
   });
   // Kiểu hiển thị 2D / 3D: đổi lớp vẽ tại chỗ, giữ nguyên trạng thái pet (lib/content/fab.ts → setRender)
   const petRender = $derived(petRenderOf($settings));
+  let prevRender: ReturnType<typeof petRenderOf> | undefined;
   $effect(() => {
     const m = petRender;
-    untrack(() => void pet?.setRender(m));
+    if (prevRender !== undefined && prevRender !== m) untrack(() => void pet?.setRender(m, true));
+    prevRender = m;
   });
   let drag: { x: number; y: number; right: number; bottom: number; moved: boolean } | null = null;
   let dragging = $state(false);

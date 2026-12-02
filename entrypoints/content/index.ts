@@ -70,6 +70,7 @@ export default defineContentScript({
         fab = document.createElement("button");
         fab.type = "button";
         fab.className = "vl-fab vs-fab";
+        fab.hidden = true; // chờ đọc xong cài đặt rồi mới hiện (tránh nháy vòng tròn nền xanh của .vs-fab)
         badge = document.createElement("span");
         badge.className = "vl-badge vs-fab-badge";
         fab.append(badge);
@@ -90,28 +91,43 @@ export default defineContentScript({
       pill.innerHTML = `<button type="button" data-act="lookup">${svg(ICON_SEARCH)} ${tx.lookup}</button><span class="vl-sep"></span><button type="button" data-act="save">${svg(ICON_PLUS)} ${tx.save}</button>`;
       fab.title = tx.fab;
       fab.setAttribute("aria-label", tx.name);
-      fab.hidden = settings.showFab === false;
       const icon = fabIconOf(settings);
       fab.style.width = fab.style.height = `${fabSize(settings)}px`;
       fab.style.setProperty("--pet-scale", String(petScale(settings)));
       for (const [k, v] of Object.entries(petColorVars(settings))) fab.style.setProperty(k, v);
+      const renderMode = petRenderOf(settings);
+      let firstPop = false;
       if (fab.dataset.kind !== icon) {
         fab.dataset.kind = icon;
         fab.dataset.icon = icon === "book" ? "book" : "pet";
         fab.innerHTML = icon === "book" ? svg(ICON_BOOK, 20) : petSvg(icon);
         fab.append(badge);
-        const swapped = !!pet; // đổi con vật (không phải lần vẽ đầu): hiệu ứng "bụp"
+        const swapped = !!pet; // đổi con vật (không phải lần vẽ đầu)
         pet?.stop();
         pet = icon === "book" ? null : startPet(fab);
-        if (swapped && pet) petPoof(fab);
+        if (pet) {
+          if (swapped) {
+            petPoof(fab);
+            void pet.setRender(renderMode, false);
+          } else if (renderMode === "3d") {
+            // Lần hiện đầu ở chế độ 3D: hiệu ứng "bụp" nổ đúng lúc mô hình 3D hiện ra
+            void pet.setRender("3d", true);
+          } else {
+            firstPop = true;
+          }
+        }
+      } else {
+        // Kiểu hiển thị 2D ⇄ 3D trên cùng con vật: đổi lớp vẽ kèm hiệu ứng "bụp"
+        void pet?.setRender(renderMode, true);
       }
-      // Kiểu hiển thị 2D / 3D: đổi lớp vẽ, giữ nguyên tư thế / bong bóng / vị trí (3D chỉ nạp khi chọn)
-      void pet?.setRender(petRenderOf(settings));
       badge.textContent = total > 99 ? "99+" : String(total);
       badge.hidden = !total;
       const { right, bottom } = fabPlacement(settings, viewW(), viewH());
       fabPos = { right, bottom };
       placeFab();
+      // Đặt hidden sau cùng để lần hiện đầu đã có sẵn data-icon="pet" và vị trí (không bị transition từ nền xanh)
+      fab.hidden = settings.showFab === false;
+      if (firstPop && !fab.hidden) petPoof(fab);
     }
     // Vùng nhìn không tính thanh cuộn (right / bottom của phần tử fixed tính từ mép vùng này).
     const view = () => document.scrollingElement || document.documentElement;

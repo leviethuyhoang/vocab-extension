@@ -221,6 +221,33 @@ export function deleteAllWords() {
   });
 }
 
+/** Khôi phục từ vừa xoá (nút "Hoàn tác"): giữ nguyên id và thông tin ảnh để nối lại Blob trong IndexedDB. */
+export function restoreWords(items: unknown) {
+  return enqueue(async () => {
+    if (!Array.isArray(items)) return { ok: false, error: tr("bg.badFile") };
+    const words = await getWords();
+    const byId = new Set(words.map((w) => w.id));
+    const byKey = new Set(words.map((w) => w.word.toLowerCase()));
+    let added = 0;
+    for (const raw of items as Word[]) {
+      if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !raw.id) continue;
+      const word = normalize(raw.word);
+      if (!word || word.length > MAX_WORD_LEN) continue;
+      const key = word.toLowerCase();
+      if (byId.has(raw.id) || byKey.has(key)) continue;
+      words.push({ ...raw, word });
+      byId.add(raw.id);
+      byKey.add(key);
+      added++;
+    }
+    if (added) {
+      words.sort((a, b) => b.createdAt - a.createdAt);
+      await setWords(words);
+    }
+    return { ok: true, added };
+  });
+}
+
 /** Lưu kết quả một thẻ ôn tập và tính lịch ôn kế tiếp. */
 export function reviewResult({ id, rating }: { id?: string; rating?: unknown }) {
   return enqueue(async () => {

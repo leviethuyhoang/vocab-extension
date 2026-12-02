@@ -170,7 +170,7 @@
       action: {
         label: $t("vocab.undo"),
         onClick: async () => {
-          const back = await send<{ ok: boolean; added?: number }>({ type: "IMPORT", words: snapshot });
+          const back = await send<{ ok: boolean; added?: number }>({ type: "RESTORE_WORDS", words: snapshot });
           back.ok ? toast.success($t("vocab.toast.restored", num(back.added ?? 0))) : showError($t("vocab.toast.restoreFailed"));
         },
       },

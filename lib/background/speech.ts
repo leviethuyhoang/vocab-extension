@@ -38,7 +38,7 @@ function pickAudio(dict: Dict | undefined | null, accent: Accent) {
 }
 
 let creatingOffscreen: Promise<void> | null = null;
-async function ensureOffscreen() {
+export async function ensureOffscreen() {
   if (!chrome.offscreen) throw new Error(tr("bg.chromeTooOld"));
   const existing = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
@@ -47,8 +47,8 @@ async function ensureOffscreen() {
   creatingOffscreen ??= chrome.offscreen
     .createDocument({
       url: "offscreen.html",
-      reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK],
-      justification: "Pronounce vocabulary words",
+      reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK, chrome.offscreen.Reason.USER_MEDIA],
+      justification: "Pronounce vocabulary words and dictate vocabulary via microphone",
     })
     .catch((e) => {
       if (!/single offscreen|already/i.test(String(e?.message))) throw e;

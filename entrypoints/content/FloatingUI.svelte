@@ -244,7 +244,6 @@
 
   let open = $state(false);
   let query = $state("");
-  let prefill: Selected | null = null; // chữ đang bôi đen lúc mở bảng, để gắn kèm câu ngữ cảnh
   let form = $state<ReturnType<typeof AddWordForm> | null>(null);
   // Form thêm từ thu gọn mặc định; nút ＋ ở thanh dưới mở ra (trượt lên từ đáy bảng).
   let adding = $state(false);
@@ -302,26 +301,16 @@
       : `width:${w}px;left:${left}px;top:${top + size + 8}px;height:${Math.min(520, vh - top - size - 16)}px`;
   });
 
-  async function openPanel() {
+  function openPanel() {
     pending = null;
-    const sel = readSelection(host);
     bringToFront(host);
-    prefill = sel;
     query = "";
+    adding = false;
     open = true;
-    // Bảng vừa nạp: chờ đọc xong cài đặt (bảng và form chỉ vẽ sau đó) rồi mới điền sẵn chữ.
-    if (!get(settingsLoaded)) await new Promise<void>((r) => { const off = settingsLoaded.subscribe((v) => v && (queueMicrotask(() => off()), r())); });
-    await tick();
-    adding = !!sel?.word; // có chữ bôi đen: mở sẵn form thêm từ
-    await tick();
-    if (adding) form?.fill(sel!.word); // điền sẵn + dịch gợi ý
   }
 
-  // Lưu từ trong bảng: gắn câu ngữ cảnh nếu đúng là chữ đang bôi đen, không thì gắn trang hiện tại.
-  function extra(word: string) {
-    const same = prefill && prefill.word.toLowerCase() === word.trim().toLowerCase();
-    return same ? { context: prefill!.context, url: prefill!.url, title: prefill!.title } : { url: location.href, title: document.title };
-  }
+  // Lưu từ trong bảng: gắn trang hiện tại làm nguồn.
+  const extra = () => ({ url: location.href, title: document.title });
 
   const shown = $derived(open ? searchWords($words, query).slice(0, 30) : []); // xếp hạng, bỏ dấu, chịu gõ sai
   const due = $derived($words.filter((w) => w.meaning && srsIsDue(w)).length);
